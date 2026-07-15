@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>惩罚飞行棋</title>
+<style>
+/* ========== CSS Variables ========== */
+:root {
+  --bg: #0a0a1a;
+  --bg2: #141428;
+  --bg3: #1e1e3a;
+  --bg4: #28284a;
+  --ink: #e2e2f0;
+  --muted: #8888aa;
+  --rule: #2a2a4a;
+  --accent: #4ecdc4;
+  --accent2: #ff6b6b;
+  --accent3: #feca57;
+  --accent4: #54a0ff;
+  --accent5: #a55eea;
+  --danger: #ff4757;
+  --gold: #ffd700;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 4px;
+  --shadow: 0 4px 20px rgba(0,0,0,0.3);
+  --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+*::before, *::after { box-sizing: border-box; }
+html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+input, button, select, textarea { font-family: inherit; font-size: inherit; }
+button { cursor: pointer; border: none; background: none; color: inherit; }
+input { background: none; border: none; color: inherit; outline: none; }
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* ========== Page System ========== */
+.page { display: none; flex: 1; flex-direction: column; min-height: 100vh; padding-bottom: 72px; animation: fadeIn 0.3s ease; }
+.page.active { display: flex; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes glow { 0%,100% { box-shadow: 0 0 10px rgba(78,205,196,0.3); } 50% { box-shadow: 0 0 25px rgba(78,205,196,0.6); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ========== Home Page ========== */
+.home-hero { text-align: center; padding: 40px 24px 20px; }
+.home-hero h1 {
+  font-size: 1.8rem; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent3) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 6px;
+}
+.home-hero p { color: var(--muted); font-size: 0.88rem; }
+.home-hero .tag-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.home-hero .tag { font-size: 0.7rem; padding: 2px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--rule); color: var(--muted); }
+
+.start-btn {
+  display: block; width: calc(100% - 40px); max-width: 360px;
+  margin: 20px auto; padding: 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent4) 100%);
+  color: var(--bg); font-size: 1.1rem; font-weight: 700;
+  border-radius: var(--radius); text-align: center;
+  transition: var(--transition); animation: glow 2s ease infinite;
+}
+.start-btn:active { transform: scale(0.96); }
+
+.info-section { padding: 12px 16px; }
+.info-card {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 10px;
+}
+.info-card h3 { font-size: 0.95rem; color: var(--accent); margin-bottom: 8px; }
+.info-card ul { list-style: none; padding: 0; }
+.info-card li { font-size: 0.85rem; color: var(--muted); padding: 4px 0; padding-left: 18px; position: relative; }
+.info-card li::before { content: '•'; position: absolute; left: 4px; color: var(--accent); }
+
+.config-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.config-stat { background: var(--bg3); padding: 6px 12px; border-radius: var(--radius-sm); font-size: 0.78rem; }
+.config-stat strong { color: var(--accent); }
+
+/* ========== Game Page ========== */
+.game-header {
+  padding: 12px 16px; display: flex; align-items: center; gap: 8px;
+  background: var(--bg2); border-bottom: 1px solid var(--rule);
+  position: sticky; top: 0; z-index: 10;
+}
+.game-header .back-btn { font-size: 1.2rem; padding: 4px 8px; }
+.game-header .layer-info { font-size: 0.85rem; font-weight: 600; flex: 1; }
+.game-header .layer-badge { background: var(--accent5); color: var(--bg); padding: 2px 10px; border-radius: 10px; font-size: 0.72rem; }
+
+.status-bar {
+  padding: 10px 16px; display: flex; gap: 8px;
+  background: var(--bg2); border-bottom: 1px solid var(--rule);
+}
+.status-item {
+  flex: 1; background: var(--bg3); border-radius: var(--radius-sm);
+  padding: 8px 10px; text-align: center;
+}
+.status-item .label { font-size: 0.68rem; color: var(--muted); }
+.status-item .value { font-size: 0.95rem; font-weight: 700; }
+.status-item.punish .value { color: var(--accent2); }
+.status-item.atone .value { color: var(--accent); }
+.status-item.birth .value { font-size: 1.2rem; }
+
+.atone-bar-container { padding: 4px 16px 8px; }
+.atone-bar-bg { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+.atone-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent3)); border-radius: 3px; transition: width 0.5s ease; }
+
+/* ========== 3D Board ========== */
+.board-container {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 8px 8px 180px;
+}
+.board {
+  position: relative;
+  margin: 0 auto;
+  transition: transform 0.3s ease;
+}
+.board-svg {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none; z-index: 0;
+}
+.tile {
+  position: absolute;
+  width: 50px; height: 50px;
+  transition: all 0.3s ease;
+  cursor: default;
+}
+.tile-top {
+  position: absolute; inset: 0;
+  border-radius: 8px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-size: 1.3rem;
+  border: 2px solid var(--rule);
+  background: var(--bg3);
+  z-index: 2;
+  transition: all 0.3s ease;
+}
+.tile-side { display: none; }
+.tile-num {
+  position: absolute; top: 1px; right: 3px;
+  font-size: 0.5rem; color: var(--muted);
+  font-weight: 600; z-index: 3;
+}
+.tile-label {
+  font-size: 0.45rem; color: var(--muted);
+  text-align: center; line-height: 1; margin-top: 1px;
+}
+
+/* Tile type colors */
+.tile-type-punish .tile-top { background: linear-gradient(145deg, #2a1a1a, #1a1010); border-color: rgba(255,107,107,0.4); }
+.tile-type-bonus .tile-top { background: linear-gradient(145deg, #1a2a26, #10201a); border-color: rgba(78,205,196,0.4); }
+.tile-type-risk .tile-top { background: linear-gradient(145deg, #2a2418, #1a1c10); border-color: rgba(254,202,87,0.4); }
+.tile-type-shop .tile-top { background: linear-gradient(145deg, #182038, #101828); border-color: rgba(84,160,255,0.4); }
+.tile-type-rest .tile-top { background: linear-gradient(145deg, #1a1a2a, #101020); border-color: rgba(136,136,170,0.3); }
+.tile-type-unknown .tile-top { background: linear-gradient(145deg, #241a2e, #181020); border-color: rgba(165,94,234,0.4); }
+.tile-type-start .tile-top { background: linear-gradient(145deg, #1a2a26, #10201a); border-color: rgba(78,205,196,0.5); }
+.tile-type-end .tile-top { background: linear-gradient(145deg, #2a2418, #1a1c10); border-color: rgba(254,202,87,0.5); }
+
+/* Tile states */
+.tile.passed { opacity: 0.3; }
+.tile.passed .tile-top { filter: grayscale(0.7); }
+.tile.current .tile-top {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 16px rgba(78,205,196,0.5);
+  animation: tilePulse 1.5s ease infinite;
+}
+.tile.current { z-index: 10; }
+.tile.future { opacity: 0.7; }
+@keyframes tilePulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(78,205,196,0.4), 0 4px 8px rgba(0,0,0,0.3); }
+  50% { box-shadow: 0 0 24px rgba(78,205,196,0.7), 0 4px 12px rgba(0,0,0,0.4); }
+}
+
+/* Player token - 3D piece */
+.player-3d {
+  position: absolute;
+  width: 22px; height: 22px;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.player-3d-body {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--accent), #2a8a82);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(78,205,196,0.6), 0 0 12px rgba(78,205,196,0.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.6rem;
+}
+.player-3d-shadow {
+  position: absolute; bottom: -6px; left: 50%;
+  transform: translateX(-50%);
+  width: 16px; height: 4px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.4);
+  filter: blur(2px);
+}
+
+/* Dice & Controls */
+.game-controls {
+  position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 520px; padding: 12px 16px 16px;
+  background: linear-gradient(180deg, transparent, var(--bg) 40%);
+  z-index: 30;
+}
+.dice-area { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.dice-display {
+  display: flex; gap: 8px; margin-bottom: 4px; min-height: 44px;
+  align-items: center; justify-content: center;
+}
+.die {
+  width: 44px; height: 44px; border-radius: var(--radius-sm);
+  background: var(--bg3); border: 1.5px solid var(--rule);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; transition: var(--transition);
+}
+.die.rolling { animation: spin 0.3s linear infinite; }
+.die.bust { border-color: var(--accent2); background: rgba(255,107,107,0.15); }
+.dice-history { font-size: 0.72rem; color: var(--muted); min-height: 16px; }
+
+.btn-row { display: flex; gap: 10px; width: 100%; max-width: 360px; }
+.btn {
+  flex: 1; padding: 14px; border-radius: var(--radius);
+  font-size: 0.95rem; font-weight: 600; transition: var(--transition);
+  text-align: center;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary { background: var(--accent); color: var(--bg); }
+.btn-danger { background: var(--accent2); color: var(--bg); }
+.btn-warn { background: var(--accent3); color: var(--bg); }
+.btn-secondary { background: var(--bg3); color: var(--ink); border: 1px solid var(--rule); }
+.btn-gold { background: var(--gold); color: var(--bg); }
+.btn:disabled { opacity: 0.4; }
+
+/* ========== Modals ========== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  z-index: 100; display: none; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 24px;
+  max-width: 400px; width: 100%; max-height: 85vh; overflow-y: auto;
+  animation: scaleIn 0.3s ease;
+}
+.modal-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; text-align: center; }
+.modal-body { margin-bottom: 16px; }
+.modal-actions { display: flex; gap: 10px; }
+.modal-actions .btn { flex: 1; }
+
+/* Punishment Card */
+.punish-card {
+  background: var(--bg3); border: 2px solid var(--accent2);
+  border-radius: var(--radius); padding: 20px; text-align: center;
+  margin: 12px 0; animation: scaleIn 0.4s ease;
+}
+.punish-card.executing { border-color: var(--accent2); animation: shake 0.5s ease, pulse 1s ease infinite 0.5s; }
+.punish-card.executed { border-color: var(--muted); opacity: 0.6; }
+.punish-card .punish-intensity {
+  display: inline-block; padding: 2px 12px; border-radius: 10px;
+  font-size: 0.72rem; font-weight: 700; margin-bottom: 10px;
+}
+.intensity-light { background: rgba(78,205,196,0.2); color: var(--accent); }
+.intensity-medium { background: rgba(254,202,87,0.2); color: var(--accent3); }
+.intensity-heavy { background: rgba(255,107,107,0.2); color: var(--accent2); }
+.intensity-hell { background: rgba(255,71,87,0.2); color: var(--danger); }
+.punish-card .punish-tool { font-size: 1.2rem; font-weight: 700; margin-bottom: 4px; }
+.punish-card .punish-detail { font-size: 0.92rem; color: var(--muted); margin-bottom: 8px; }
+.punish-card .punish-count { font-size: 2rem; font-weight: 800; color: var(--accent3); }
+.punish-card .punish-count-unit { font-size: 0.9rem; color: var(--muted); }
+.punish-card .punish-status {
+  margin-top: 10px; font-size: 0.85rem; font-weight: 600;
+}
+
+/* Fork choice */
+.fork-options { display: flex; gap: 12px; margin: 12px 0; }
+.fork-option {
+  flex: 1; padding: 16px; border-radius: var(--radius);
+  border: 2px solid var(--rule); background: var(--bg3);
+  text-align: center; transition: var(--transition);
+}
+.fork-option:active { transform: scale(0.96); border-color: var(--accent); }
+.fork-option .fork-icon { font-size: 2rem; margin-bottom: 6px; }
+.fork-option .fork-name { font-size: 0.9rem; font-weight: 600; }
+.fork-option .fork-desc { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+/* Mini-game: Guess Size */
+.guess-game { text-align: center; }
+.guess-die { width: 60px; height: 60px; border-radius: var(--radius); background: var(--bg3); border: 2px solid var(--rule); display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; margin: 12px; }
+.guess-btns { display: flex; gap: 12px; margin: 12px 0; }
+.guess-btn { flex: 1; padding: 16px; border-radius: var(--radius); font-size: 1rem; font-weight: 700; }
+.guess-btn.big { background: rgba(255,107,107,0.15); border: 2px solid var(--accent2); }
+.guess-btn.small { background: rgba(78,205,196,0.15); border: 2px solid var(--accent); }
+.guess-btn:active { transform: scale(0.96); }
+.guess-streak { font-size: 0.85rem; color: var(--accent3); margin: 8px 0; }
+
+/* Boss Wheel - big spinning wheel with inertia */
+.boss-wheel-container { text-align: center; }
+.boss-spin-wheel-wrap {
+  position: relative; width: 260px; height: 260px; margin: 12px auto;
+}
+.boss-spin-wheel {
+  width: 100%; height: 100%; border-radius: 50%;
+  border: 4px solid var(--rule); position: relative; overflow: hidden;
+  box-shadow: 0 0 20px rgba(78,205,196,0.2), inset 0 0 20px rgba(0,0,0,0.3);
+  transition: transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+}
+.boss-spin-pointer {
+  position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0; border-left: 10px solid transparent;
+  border-right: 10px solid transparent; border-top: 18px solid var(--gold);
+  z-index: 5;
+}
+.boss-spin-label {
+  position: absolute; top: 50%; left: 50%;
+  transform-origin: 0 0;
+  font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+.boss-result { margin: 12px 0; font-size: 0.95rem; font-weight: 600; min-height: 24px; }
+
+/* Shop */
+.shop-items { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.shop-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px; border-radius: var(--radius-sm);
+  background: var(--bg3); border: 1px solid var(--rule);
+  transition: var(--transition);
+}
+.shop-item:active { transform: scale(0.98); }
+.shop-item.disabled { opacity: 0.4; }
+.shop-item .shop-icon { font-size: 1.3rem; }
+.shop-item .shop-info { flex: 1; }
+.shop-item .shop-name { font-size: 0.88rem; font-weight: 600; }
+.shop-item .shop-desc { font-size: 0.72rem; color: var(--muted); }
+.shop-item .shop-price { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+
+/* Fate Wheel */
+.fate-page-content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+.fate-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 8px; text-align: center; }
+.fate-subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; text-align: center; }
+.fate-wheel-container { position: relative; width: 280px; height: 280px; margin: 20px 0; }
+.fate-wheel { width: 100%; height: 100%; transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99); }
+.fate-pointer {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0; border-left: 12px solid transparent;
+  border-right: 12px solid transparent; border-top: 20px solid var(--gold);
+  z-index: 5;
+}
+.fate-probabilities { width: 100%; max-width: 360px; margin: 16px 0; }
+.fate-prob-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.fate-prob-row .prob-name { flex: 1; font-size: 0.82rem; }
+.fate-prob-row .prob-bar { flex: 2; height: 8px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.fate-prob-row .prob-fill { height: 100%; border-radius: 4px; }
+.fate-prob-row .prob-val { width: 40px; text-align: right; font-size: 0.78rem; font-weight: 700; }
+
+.fate-result { text-align: center; animation: scaleIn 0.5s ease; }
+.fate-result .result-icon { font-size: 3rem; margin-bottom: 8px; }
+.fate-result .result-name { font-size: 1.3rem; font-weight: 800; margin-bottom: 8px; }
+.fate-result .result-desc { font-size: 0.88rem; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+
+/* Punishment Log */
+.punish-log-section { padding: 12px 16px; }
+.log-empty { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 20px; }
+.log-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; margin-bottom: 6px;
+  background: var(--bg3); border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent2); font-size: 0.85rem; opacity: 0.75;
+}
+.log-item .log-num { width: 20px; height: 20px; border-radius: 50%; background: var(--accent2); color: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 700; flex-shrink: 0; }
+.log-item .log-text { flex: 1; font-size: 0.82rem; }
+.log-item .log-count { font-weight: 700; color: var(--accent3); font-size: 0.85rem; }
+.log-summary { display: flex; justify-content: space-between; padding: 10px 12px; border-top: 1px solid var(--rule); margin-top: 6px; font-size: 0.82rem; }
+
+/* Result page */
+.result-content { flex: 1; padding: 20px 16px; }
+.result-hero { text-align: center; margin-bottom: 20px; }
+.result-hero .result-emoji { font-size: 3rem; margin-bottom: 8px; }
+.result-hero h2 { font-size: 1.3rem; margin-bottom: 6px; }
+
+/* Bottom Nav */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 520px; display: flex;
+  background: var(--bg2); border-top: 1px solid var(--rule);
+  z-index: 50;
+}
+.nav-item {
+  flex: 1; padding: 12px 4px; text-align: center;
+  font-size: 0.72rem; color: var(--muted); transition: var(--transition);
+}
+.nav-item.active { color: var(--accent); }
+.nav-item .nav-icon { font-size: 1.2rem; display: block; margin-bottom: 2px; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+  background: var(--bg4); color: var(--ink); padding: 10px 20px;
+  border-radius: var(--radius); font-size: 0.85rem; z-index: 200;
+  opacity: 0; transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none; max-width: 90%; text-align: center;
+  border: 1px solid var(--rule);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+/* Config Page (shared) */
+.config-section { padding: 12px 16px; padding-bottom: 72px; }
+.config-group { background: var(--bg2); border: 1px solid var(--rule); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.config-group-header { padding: 12px 16px; font-weight: 600; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+.config-group-header .toggle-icon { font-size: 0.8rem; color: var(--muted); transition: transform 0.2s; }
+.config-group-header.open .toggle-icon { transform: rotate(90deg); }
+.config-group-body { padding: 0 16px 12px; display: none; }
+.config-group-body.open { display: block; }
+.config-item-row { display: flex; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.config-item-row:last-child { border-bottom: none; }
+.config-item-row input { background: var(--bg3); border: 1px solid var(--rule); border-radius: var(--radius-xs); padding: 6px 8px; font-size: 0.82rem; color: var(--ink); }
+.config-item-row input[type="text"] { flex: 1; min-width: 60px; }
+.config-item-row input[type="number"] { width: 48px; text-align: center; }
+.config-item-row .item-label { font-size: 0.72rem; color: var(--muted); width: 32px; flex-shrink: 0; }
+.config-item-row .delete-btn { color: var(--accent2); padding: 4px 8px; font-size: 0.85rem; flex-shrink: 0; }
+.config-add-btn { width: 100%; padding: 10px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+.config-add-btn:active { border-color: var(--accent); color: var(--accent); }
+.config-count-row { display: grid; grid-template-columns: 60px 1fr 1fr 1fr; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 0.82rem; }
+.config-count-row:last-child { border-bottom: none; }
+.config-count-row input { width: 100%; }
+.config-count-header { color: var(--accent); font-weight: 600; font-size: 0.78rem; }
+.config-actions { display: flex; gap: 8px; margin-top: 12px; }
+.config-actions .btn { flex: 1; font-size: 0.85rem; padding: 10px; }
+
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ========== Home Page ========== -->
+<div class="page active" id="page-home">
+  <div class="home-hero">
+    <h1>惩罚飞行棋</h1>
+    <p>走到哪罚到哪 · 终点命运未知</p>
+    <div class="tag-row">
+      <span class="tag">即时执行</span>
+      <span class="tag">命运转盘</span>
+      <span class="tag">出生惩罚</span>
+      <span class="tag">单人游玩</span>
+    </div>
+  </div>
+
+  <button class="start-btn" onclick="startGame()">开始游戏</button>
+
+  <div class="info-section">
+    <div class="info-card">
+      <h3>游戏规则</h3>
+      <ul>
+        <li>掷骰移动，只有落脚格触发效果，当场执行</li>
+        <li>每<span id="ruleBossInterval">3</span>次掷骰触发Boss英语问答，答对+10赎罪值</li>
+        <li>答错直接惩罚，清算之日概率每次+5%（可叠加）</li>
+        <li>惩罚执行后获得赎罪值，可加罚获取更多赎罪值</li>
+        <li>赎罪值按3:2:1降低原罪/提升无罪/提升奖励概率</li>
+        <li>Boss战失败增加清算之日概率</li>
+        <li>走完棋盘转命运转盘：清算之日>原罪>无罪>奖励</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>当前配置</h3>
+      <div class="config-stats" id="configStats"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Game Page ========== -->
+<div class="page" id="page-game">
+  <div class="game-header">
+    <button class="back-btn" onclick="confirmQuit()">←</button>
+    <span class="layer-info" id="layerInfo">第1层</span>
+    <span class="layer-badge" id="turnInfo">回合 1</span>
+    <span class="layer-badge" id="bossCountdown" style="background:rgba(255,107,107,0.15);color:var(--accent2)">👑 8掷</span>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item punish">
+      <div class="label">已执行惩罚</div>
+      <div class="value" id="statPunishCount">0条 / 0下</div>
+    </div>
+    <div class="status-item atone">
+      <div class="label">赎罪值</div>
+      <div class="value" id="statAtone">0</div>
+    </div>
+    <div class="status-item birth">
+      <div class="label">宿命之罚</div>
+      <div class="value" id="statBirth">🔒</div>
+    </div>
+  </div>
+
+  <div class="atone-bar-container">
+    <div class="atone-bar-bg"><div class="atone-bar-fill" id="atoneBarFill" style="width:0%"></div></div>
+  </div>
+
+  <div class="board-container">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="game-controls">
+    <div class="dice-area">
+      <div class="dice-display" id="diceDisplay"></div>
+      <div class="dice-history" id="diceHistory"></div>
+      <div class="btn-row" id="controlBtns">
+        <button class="btn btn-primary" onclick="rollDice()">🎲 掷骰移动</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Fate Page ========== -->
+<div class="page" id="page-fate">
+  <div class="fate-page-content" id="fateContent">
+    <div class="fate-title">命运转盘</div>
+    <div class="fate-subtitle">旅途结束了。转动命运，揭晓你的结局</div>
+    <div class="fate-wheel-container">
+      <div class="fate-pointer"></div>
+      <svg class="fate-wheel" id="fateWheel" viewBox="0 0 200 200"></svg>
+    </div>
+    <div class="fate-probabilities" id="fateProbabilities"></div>
+    <button class="btn btn-gold" style="width:200px" onclick="spinFateWheel()">转动命运</button>
+  </div>
+</div>
+
+<!-- ========== Result Page ========== -->
+<div class="page" id="page-result">
+  <div class="result-content" id="resultContent"></div>
+</div>
+
+<!-- ========== Config Page ========== -->
+<div class="page" id="page-config">
+  <div class="game-header">
+    <button class="back-btn" onclick="switchPage('home')">←</button>
+    <span class="layer-info">配置管理</span>
+  </div>
+  <div class="config-section" id="configSection"></div>
+</div>
+
+<!-- ========== History Page ========== -->
+<div class="page" id="page-history">
+  <div class="game-header">
+    <button class="back-btn" onclick="switchPage('home')">←</button>
+    <span class="layer-info">游戏记录</span>
+  </div>
+  <div class="info-section" id="historySection"></div>
+</div>
+
+<!-- ========== Modals ========== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <div class="nav-item active" data-page="home" onclick="switchPage('home')"><span class="nav-icon">🏠</span>首页</div>
+  <div class="nav-item" data-page="config" onclick="switchPage('config')"><span class="nav-icon">⚙️</span>配置</div>
+  <div class="nav-item" data-page="history" onclick="switchPage('history')"><span class="nav-icon">📜</span>记录</div>
+</nav>
+
+</div>
+
+<script>
+/* ============================================================
+ *  CONFIGURATION (shared with punishment-generator)
+ * ============================================================ */
+const DEFAULT_CONFIG = {
+  tools: [
+    { name: '手掌',   intensity: 2, ratio: 8 },
+    { name: '尺子',   intensity: 3, ratio: 8 },
+    { name: '木板',   intensity: 5, ratio: 8 },
+    { name: '戒尺',   intensity: 5, ratio: 8 },
+    { name: '发刷',   intensity: 5, ratio: 8 },
+    { name: '藤条',   intensity: 7, ratio: 8 },
+    { name: '皮拍',   intensity: 7, ratio: 8 },
+    { name: '数据线', intensity: 9, ratio: 6 },
+  ],
+  bodyParts: [
+    { name: '屁股', sensitivity: 10, ratio: 80 },
+    { name: '后背', sensitivity: 7,  ratio: 5 },
+    { name: '大腿', sensitivity: 5,  ratio: 5 },
+    { name: '手心', sensitivity: 2,  ratio: 5 },
+  ],
+  positions: [
+    { name: '站立',       ratio: 20, compatible: ['屁股','后背','大腿','手心'] },
+    { name: '手扶墙',     ratio: 20, compatible: ['屁股','后背','大腿'] },
+    { name: '趴在桌子上', ratio: 20, compatible: ['屁股','后背','大腿'] },
+    { name: '跪趴',       ratio: 20, compatible: ['屁股','后背','大腿'] },
+    { name: 'OTK(趴膝)', ratio: 20, compatible: ['屁股'] },
+  ],
+  specials: [
+    { name: '罚站', desc: '面壁罚站15分钟' },
+    { name: '写检查', desc: '写500字检查' },
+    { name: '夹笔', desc: '屁股缝夹笔10分钟' },
+  ],
+  count: {
+    light:  { min: 5,  max: 15, step: 5 },
+    medium: { min: 10, max: 30, step: 5 },
+    heavy:  { min: 20, max: 50, step: 5 },
+    hell:   { min: 40, max: 100, step: 10 },
+  },
+  rewards: [
+    { name: '舒缓按摩', desc: '主为贝按摩受罚部位，缓解疼痛' },
+    { name: '温暖拥抱', desc: '主给贝一个长拥抱，轻声安慰' },
+    { name: '主的夸奖', desc: '主真诚夸奖贝的勇气和坚持' },
+    { name: '休息时间', desc: '一段时间内免除一切，安静休息' },
+    { name: '选择权', desc: '下次游戏可选1次惩罚的工具和部位' },
+    { name: '小礼物', desc: '主给贝一个小零食或热饮' },
+  ],
+  bossInterval: 3,       // Boss quiz triggers every N rolls
+  bossQuizReward: 10,    // atonement gained when boss quiz answered correctly
+  fateK: 80,             // saturation curve speed (higher = slower atonement impact)
+  fateInitialSin: 0.98,  // original sin probability at atonement=0
+  fateMinSin: 0.08,      // original sin probability floor (as progress→1)
+  bossFailPenalty: 0.05, // judgment probability added per boss failure
+  bossFailCap: 0.90,     // max judgment probability from boss failures
+  atoneMultipliers: { light: 1, medium: 2, heavy: 3, hell: 5 }, // atonement = count × multiplier
+  // Intensity tier probabilities (must sum to 1.0) — controls count range distribution
+  intensityProbs: { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 },
+};
+
+const CONFIG_STORAGE_KEY = 'punishment-game-config-v1';
+const GAME_STORAGE_KEY = 'punishment-game-history-v1';
+
+let config = null;
+
+function loadConfig() {
+  try {
+    const saved = localStorage.getItem(CONFIG_STORAGE_KEY);
+    if (saved) {
+      config = JSON.parse(saved);
+      // Ensure all keys exist
+      if (!config.tools) config.tools = deepCopy(DEFAULT_CONFIG.tools);
+      if (!config.bodyParts) config.bodyParts = deepCopy(DEFAULT_CONFIG.bodyParts);
+      if (!config.positions) config.positions = deepCopy(DEFAULT_CONFIG.positions);
+      if (!config.specials) config.specials = deepCopy(DEFAULT_CONFIG.specials);
+      if (!config.count) config.count = deepCopy(DEFAULT_CONFIG.count);
+      if (!config.rewards) config.rewards = deepCopy(DEFAULT_CONFIG.rewards);
+      if (!config.bossInterval) config.bossInterval = 3;
+      if (!config.bossQuizReward) config.bossQuizReward = 10;
+      if (!config.fateK) config.fateK = 80;
+      if (!config.fateInitialSin) config.fateInitialSin = 0.98;
+      if (!config.fateMinSin) config.fateMinSin = 0.08;
+      if (!config.bossFailPenalty) config.bossFailPenalty = 0.05;
+      if (!config.bossFailCap) config.bossFailCap = 0.90;
+      if (!config.atoneMultipliers) config.atoneMultipliers = { light: 1, medium: 2, heavy: 3, hell: 5 };
+      if (!config.intensityProbs) config.intensityProbs = { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 };
+    } else {
+      config = deepCopy(DEFAULT_CONFIG);
+    }
+  } catch(e) {
+    config = deepCopy(DEFAULT_CONFIG);
+  }
+}
+
+function saveConfig() {
+  try {
+    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
+  } catch(e) {}
+}
+
+function deepCopy(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+/* ============================================================
+ *  SECURE RANDOM
+ * ============================================================ */
+const Random = {
+  float() {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] / 4294967296;
+  },
+  int(min, max) { return Math.floor(this.float() * (max - min + 1)) + min; },
+  weightedChoice(items, weights) {
+    const total = weights.reduce((s, w) => s + w, 0);
+    if (total <= 0) return items[0];
+    const r = this.float() * total;
+    let acc = 0;
+    for (let i = 0; i < items.length; i++) { acc += weights[i]; if (r < acc) return items[i]; }
+    return items[items.length - 1];
+  },
+  choice(arr) { return arr[Math.floor(this.float() * arr.length)]; },
+};
+
+/* ============================================================
+ *  PUNISHMENT GENERATION (reused)
+ * ============================================================ */
+function isCompatible(position, bodyPartName) {
+  if (!position.compatible || position.compatible.length === 0) return true;
+  return position.compatible.includes(bodyPartName);
+}
+
+function generatePunishment(intensity) {
+  const cfg = config;
+  const countCfg = cfg.count[intensity] || cfg.count.medium;
+  // Step 1: pick tool by ratio weight
+  const tools = cfg.tools.filter(t => t.ratio > 0);
+  if (tools.length === 0) return null;
+  const tool = Random.weightedChoice(tools, tools.map(t => t.ratio));
+  // Step 2: pick body part (must be compatible with tool intensity)
+  const parts = cfg.bodyParts.filter(b => b.ratio > 0 && b.sensitivity >= tool.intensity);
+  if (parts.length === 0) return null;
+  const bodyPart = Random.weightedChoice(parts, parts.map(b => b.ratio));
+  // Step 3: pick position
+  const positions = cfg.positions.filter(p => p.ratio > 0 && isCompatible(p, bodyPart.name));
+  if (positions.length === 0) return null;
+  const position = Random.weightedChoice(positions, positions.map(p => p.ratio));
+  // Step 4: pick count from this intensity tier's range
+  const minSteps = Math.ceil(countCfg.min / countCfg.step);
+  const maxSteps = Math.floor(countCfg.max / countCfg.step);
+  const strikes = (minSteps <= maxSteps ? Random.int(minSteps, maxSteps) : minSteps) * countCfg.step;
+  // Intensity = the drawn tier (not recalculated)
+  return { tool: tool.name, bodyPart: bodyPart.name, position: position.name, count: strikes, intensity };
+}
+
+function generateReward() {
+  if (!config.rewards || config.rewards.length === 0) return { name: '主的拥抱', desc: '一个温暖的拥抱' };
+  const r = Random.choice(config.rewards);
+  return { name: r.name, desc: r.desc };
+}
+
+/* ============================================================
+ *  CELL TYPE DEFINITIONS
+ * ============================================================ */
+const CELL_TYPES = {
+  punish:  { icon: '🔨', name: '惩罚格', desc: '立即生成并执行惩罚', color: 'punish' },
+  bonus:   { icon: '💝', name: '赎罪格', desc: '+3赎罪值，获得护盾', color: 'bonus' },
+  risk:    { icon: '⚡', name: '风险格', desc: '小游戏，赢赎罪值输受罚', color: 'risk' },
+  shop:    { icon: '🛒', name: '商店格', desc: '用赎罪值买道具', color: 'shop' },
+  rest:    { icon: '😌', name: '休息格', desc: '+2赎罪值，安全通过', color: 'rest' },
+  unknown: { icon: '❓', name: '未知格', desc: '随机变为其他类型', color: 'unknown' },
+  boss:    { icon: '👑', name: 'Boss', desc: '转轮挑战', color: 'boss' },
+  start:   { icon: '🚀', name: '起点', desc: '旅途开始', color: 'start' },
+  fate:    { icon: '🎯', name: '命运', desc: '命运转盘', color: 'fate' },
+  fork:    { icon: '🔀', name: '岔路口', desc: '选择两条路之一', color: 'unknown' },
+};
+
+function randomCellType(layerIndex) {
+  const probs = layerIndex === 0
+    ? { punish: 0.25, bonus: 0.20, risk: 0.15, shop: 0.10, rest: 0.20, unknown: 0.10 }
+    : { punish: 0.35, bonus: 0.10, risk: 0.25, shop: 0.10, rest: 0.10, unknown: 0.10 };
+  const r = Random.float();
+  let acc = 0;
+  for (const [type, p] of Object.entries(probs)) { acc += p; if (r < acc) return type; }
+  return 'rest';
+}
+
+function randomIntensity(layerIndex) {
+  const probs = config?.intensityProbs || { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 };
+  const r = Random.float();
+  let acc = 0;
+  for (const tier of ['light', 'medium', 'heavy', 'hell']) {
+    acc += probs[tier] || 0;
+    if (r < acc) return tier;
+  }
+  return 'light';
+}
+
+/* ============================================================
+ *  BOARD GENERATION
+ * ============================================================ */
+function generateBoard(layerIndex) {
+  // Simple linear board, no forks, random layout
+  const cells = [];
+  const totalCells = 25 + Random.int(0, 10); // 25-35 cells
+  const COLS = 5 + Random.int(0, 2); // 5-7 columns
+
+  cells.push({ type: 'start', id: 0 });
+
+  for (let i = 1; i < totalCells; i++) {
+    if (i === totalCells - 1) {
+      cells.push({ type: 'rest', id: i, isEnd: true });
+    } else {
+      cells.push({ type: randomCellType(layerIndex || 0), id: i });
+    }
+  }
+
+  cells._cols = COLS;
+  return cells;
+}
+
+/* ============================================================
+ *  GAME STATE
+ * ============================================================ */
+let game = null;
+
+function initGame() {
+  const birthIntensity = (() => {
+    const r = Random.float();
+    if (r < 0.30) return 'light';
+    if (r < 0.70) return 'medium';
+    if (r < 0.95) return 'heavy';
+    return 'hell';
+  })();
+  const birthPunishment = generatePunishment(birthIntensity);
+
+  game = {
+    phase: 'playing',
+    position: 0,
+    board: generateBoard(0),
+    birthPunishment: birthPunishment,
+    birthRevealed: false,
+    punishmentLog: [],
+    atonement: 0,
+    items: [],
+    diceHistory: [],
+    turnCount: 1,
+    badStreak: 0,
+    fateResult: null,
+    totalRolls: 0,
+    rollsSinceBoss: 0,
+    bossFought: 0,
+    _bossFailCount: 0,
+    startedAt: Date.now(),
+  };
+}
+
+function currentBoard() { return game.board; }
+function currentCell() { return currentBoard()[game.position]; }
+
+/* ============================================================
+ *  GAME FLOW
+ * ============================================================ */
+function startGame() {
+  initGame();
+  switchPage('game');
+  renderGame();
+  showToast('🔒 宿命之罚已生成并密封');
+}
+
+function confirmQuit() {
+  showModal('确认退出', '<p style="text-align:center;color:var(--muted)">当前游戏进度将丢失，确定退出吗？</p>',
+    `<button class="btn btn-secondary" onclick="closeModal()">取消</button>
+     <button class="btn btn-danger" onclick="closeModal();switchPage('home')">退出</button>`);
+}
+
+/* ============================================================
+ *  DICE & MOVEMENT
+ * ============================================================ */
+const BOSS_ROLL_INTERVAL = 3; // default, overridden by config.bossInterval
+function getBossInterval() { return config?.bossInterval || BOSS_ROLL_INTERVAL; }
+let canRoll = true;
+
+function rollDice() {
+  if (!canRoll || game.phase !== 'playing') return;
+  canRoll = false;
+
+  // Check if boss should trigger (every N rolls)
+  if (game.rollsSinceBoss >= getBossInterval()) {
+    triggerBossEncounter();
+    return;
+  }
+
+  const diceDisplay = document.getElementById('diceDisplay');
+  const value = Random.int(1, 6);
+
+  // Roll animation
+  let rolls = 0;
+  const rollInterval = setInterval(() => {
+    diceDisplay.innerHTML = `<div class="die rolling">${Random.int(1,6)}</div>`;
+    rolls++;
+    if (rolls >= 8) {
+      clearInterval(rollInterval);
+      onDiceResult(value);
+    }
+  }, 80);
+}
+
+function onDiceResult(value) {
+  game.diceHistory.push(value);
+  game.totalRolls++;
+  game.rollsSinceBoss++;
+  const diceDisplay = document.getElementById('diceDisplay');
+  const history = document.getElementById('diceHistory');
+
+  diceDisplay.innerHTML = `<div class="die">${value}</div>`;
+  history.textContent = `掷出 ${value} 点 · 前进 ${value} 格`;
+
+  movePlayer(value);
+}
+
+function movePlayer(steps) {
+  const board = currentBoard();
+  const targetPos = Math.min(game.position + steps, board.length - 1);
+
+  // Animate movement through cells WITHOUT triggering them
+  function animateStep() {
+    if (game.position >= targetPos) {
+      // Reached destination - trigger ONLY the landing cell
+      renderBoard();
+      const cell = currentCell();
+      setTimeout(() => triggerCell(cell, afterMovement), 400);
+      return;
+    }
+    game.position++;
+    renderBoard();
+    setTimeout(animateStep, 180);
+  }
+
+  animateStep();
+}
+
+function afterMovement() {
+  const cell = currentCell();
+
+  // Check if reached end of board
+  if (cell.isEnd) {
+    advanceLayer();
+    return;
+  }
+
+  // Show roll button for next turn
+  game.diceHistory = [];
+  game.turnCount++;
+  document.getElementById('diceDisplay').innerHTML = '';
+  document.getElementById('diceHistory').textContent = `回合 ${game.turnCount} · 掷骰移动（距下次Boss: ${getBossInterval() - game.rollsSinceBoss}掷）`;
+  document.getElementById('controlBtns').innerHTML = `<button class="btn btn-primary" onclick="rollDice()">🎲 掷骰移动</button>`;
+  canRoll = true;
+  renderGame();
+}
+
+function triggerBossEncounter() {
+  game.rollsSinceBoss = 0;
+  game.bossFought++;
+  showToast('👑 Boss战触发！');
+  setTimeout(() => {
+    showBossWheel(function() {
+      // After boss, continue normal play
+      game.diceHistory = [];
+      game.turnCount++;
+      document.getElementById('diceDisplay').innerHTML = '';
+      document.getElementById('diceHistory').textContent = `回合 ${game.turnCount} · 掷骰移动`;
+      document.getElementById('controlBtns').innerHTML = `<button class="btn btn-primary" onclick="rollDice()">🎲 掷骰移动</button>`;
+      canRoll = true;
+      renderGame();
+    });
+  }, 600);
+}
+
+function advanceLayer() {
+  // Only one layer - go directly to fate wheel
+  game.phase = 'fate';
+  setTimeout(() => goToFate(), 500);
+}
+
+/* ============================================================
+ *  CELL TRIGGERS
+ * ============================================================ */
+function triggerCell(cell, callback) {
+  switch (cell.type) {
+    case 'start':
+    case 'rest':
+      handleRestCell(callback);
+      break;
+    case 'punish':
+      handlePunishCell(callback);
+      break;
+    case 'bonus':
+      handleBonusCell(callback);
+      break;
+    case 'risk':
+      handleRiskCell(callback);
+      break;
+    case 'shop':
+      handleShopCell(callback);
+      break;
+    case 'unknown':
+      handleUnknownCell(callback);
+      break;
+    default:
+      callback();
+  }
+}
+
+function handleRestCell(callback) {
+  game.atonement += 2;
+  updateStatus();
+  showToast('😌 安全通过 +2赎罪值');
+  setTimeout(callback, 500);
+}
+
+function handlePunishCell(callback) {
+  // DDA: reduce intensity after bad streak
+  let intensity = randomIntensity(0);
+  if (game.badStreak >= 3) {
+    if (intensity === 'hell') intensity = 'heavy';
+    else if (intensity === 'heavy') intensity = 'medium';
+    game.badStreak = 0; // reset
+  }
+
+  // Shield protection
+  const shieldIdx = game.items.indexOf('shield');
+  if (shieldIdx >= 0) {
+    game.items.splice(shieldIdx, 1);
+    if (intensity === 'hell') intensity = 'heavy';
+    else if (intensity === 'heavy') intensity = 'medium';
+    else if (intensity === 'medium') intensity = 'light';
+    showToast('🛡️ 护盾生效！惩罚降一级');
+  }
+
+  const punishment = generatePunishment(intensity);
+  if (!punishment) { callback(); return; }
+
+  game.badStreak++;
+  showPunishmentModal(punishment, () => {
+    game.punishmentLog.push({ ...punishment, executedAt: game.turnCount });
+    updateStatus();
+    callback();
+  });
+}
+
+function handleBonusCell(callback) {
+  game.atonement += 3;
+  game.items.push('shield');
+  updateStatus();
+  showToast('💝 +3赎罪值 · 获得护盾（下次惩罚降一级）');
+  setTimeout(callback, 600);
+}
+
+function handleRiskCell(callback) {
+  showGuessGame(callback);
+}
+
+function handleShopCell(callback) {
+  showShop(callback);
+}
+
+function handleUnknownCell(callback) {
+  const types = ['punish', 'bonus', 'rest', 'risk', 'shop'];
+  const newType = Random.choice(types);
+  showToast(`❓ 未知格变为 → ${CELL_TYPES[newType].name}`);
+  setTimeout(() => {
+    currentCell().type = newType;
+    currentCell().unknownRevealed = true;
+    renderBoard();
+    setTimeout(() => triggerCell({ type: newType }, callback), 500);
+  }, 800);
+}
+
+/* ============================================================
+ *  FORK CHOICE (Real Branching Paths)
+ * ============================================================ */
+function showForkChoice(cell, callback) {
+  // No modal! Just re-render to show branches as tappable.
+  // The branches are rendered by renderBoard() when game.position === forkIndex.
+  game._forkCallback = callback;
+  document.getElementById('diceHistory').textContent = '点击地图上的路径选择方向';
+  document.getElementById('controlBtns').innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.82rem;padding:8px">← 左路 / 右路 →</div>';
+  renderBoard();
+}
+
+function resolveFork(direction) {
+  const board = currentBoard();
+  const forkIdx = game.position;
+  const forkCell = board[forkIdx];
+
+  // Get chosen path cells
+  const chosenPath = direction === 'left' ? forkCell.leftPath : forkCell.rightPath;
+
+  // Mark fork as chosen
+  forkCell.chosen = direction;
+
+  // Create new cell objects from the chosen path
+  const newCells = chosenPath.map((type, i) => ({
+    type: type,
+    id: `${forkCell.id}_${direction}_${i}`,
+    fromFork: true,
+  }));
+
+  // Splice the chosen path cells into the board, replacing the fork cell
+  board.splice(forkIdx, 1, ...newCells);
+
+  // game.position stays at forkIdx, which now points to the first cell of the chosen path
+  renderBoard();
+
+  // Trigger the first cell of the chosen path
+  const cb = game._forkCallback;
+  game._forkCallback = null;
+  setTimeout(() => {
+    const firstCell = currentCell();
+    triggerCell(firstCell, cb);
+  }, 400);
+}
+
+/* ============================================================
+ *  PUNISHMENT MODAL (Immediate Execution)
+ * ============================================================ */
+
+// Unified atonement calculation: base on count × intensity multiplier
+function calculateAtonement(punishment) {
+  const mult = (config?.atoneMultipliers?.[punishment.intensity]) || 1;
+  return punishment.count * mult;
+}
+
+function showPunishmentModal(punishment, callback) {
+  const intensityLabels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+  const intensityClass = `intensity-${punishment.intensity}`;
+  const atoneGain = calculateAtonement(punishment);
+  game._currentPunishment = punishment;
+  game._punishCallback = callback;
+
+  showModal('⚠️ 触发惩罚', `
+    <div class="punish-card" id="punishCard">
+      <div class="punish-intensity ${intensityClass}">${intensityLabels[punishment.intensity]}</div>
+      <div class="punish-tool">${punishment.tool}</div>
+      <div class="punish-detail">${punishment.bodyPart} · ${punishment.position}</div>
+      <div class="punish-count">${punishment.count}<span class="punish-count-unit"> 下</span></div>
+    </div>
+  `, `<button class="btn btn-secondary" onclick="requestExtraPunishment()">申请加罚</button>
+     <button class="btn btn-primary" onclick="completePunishment()">惩罚已完成</button>`);
+
+  game._punishAtonement = atoneGain;
+}
+
+function requestExtraPunishment() {
+  // Complete current punishment first
+  const punishment = game._currentPunishment;
+  if (!punishment) { closeModal(); _punishCallback(); return; }
+  const atoneGain = game._punishAtonement || calculateAtonement(punishment);
+  game.atonement += atoneGain;
+  game.punishmentLog.push({ ...punishment, executedAt: game.turnCount, source: '加罚' });
+  updateStatus();
+
+  // Generate a new punishment
+  const tier = randomIntensity(0);
+  const newPunishment = generatePunishment(tier);
+  if (!newPunishment) { closeModal(); _punishCallback(); return; }
+
+  const intensityLabels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+  const newAtone = calculateAtonement(newPunishment);
+  game._currentPunishment = newPunishment;
+  game._punishAtonement = newAtone;
+
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-title">⚠️ 加罚惩罚</div>
+    <div class="modal-body">
+      <div class="punish-card" id="punishCard">
+        <div class="punish-intensity intensity-${newPunishment.intensity}">${intensityLabels[newPunishment.intensity]}</div>
+        <div class="punish-tool">${newPunishment.tool}</div>
+        <div class="punish-detail">${newPunishment.bodyPart} · ${newPunishment.position}</div>
+        <div class="punish-count">${newPunishment.count}<span class="punish-count-unit"> 下</span></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="requestExtraPunishment()">申请加罚</button>
+      <button class="btn btn-primary" onclick="completePunishment()">惩罚已完成</button>
+    </div>
+  `;
+}
+
+function completePunishment() {
+  const punishment = game._currentPunishment;
+  if (punishment) {
+    const atoneGain = game._punishAtonement || calculateAtonement(punishment);
+    game.atonement += atoneGain;
+    game.punishmentLog.push({ ...punishment, executedAt: game.turnCount });
+    updateStatus();
+  }
+  closeModal();
+  _punishCallback();
+}
+
+function _punishCallback() {
+  const cb = game._punishCallback;
+  game._punishCallback = null;
+  if (cb) cb();
+}
+
+/* ============================================================
+ *  MINI-GAME: GUESS SIZE
+ * ============================================================ */
+function showGuessGame(callback) {
+  game._guessState = { streak: 0, totalReward: 0, callback };
+  renderGuessGame();
+}
+
+function renderGuessGame() {
+  const s = game._guessState;
+  showModal('⚡ 风险格 · 猜大小', `
+    <div class="guess-game">
+      <p style="color:var(--muted);font-size:0.82rem">掷骰，猜大(4-6)或小(1-3)。猜对+2赎罪值(连胜翻倍)，猜错当场执行1条惩罚。随时可收手。</p>
+      <div class="guess-die" id="guessDie">?</div>
+      <div class="guess-streak" id="guessStreak">${s.streak > 0 ? `连胜 ${s.streak} 次 · 已获得 ${s.totalReward} 赎罪值` : '尚无连胜'}</div>
+      <div class="guess-btns">
+        <button class="guess-btn small" onclick="guessDice('small')">小 1-3</button>
+        <button class="guess-btn big" onclick="guessDice('big')">大 4-6</button>
+      </div>
+    </div>
+  `, `<button class="btn btn-secondary" onclick="quitGuessGame()">收手离开</button>`);
+}
+
+function guessDice(guess) {
+  const value = Random.int(1, 6);
+  const die = document.getElementById('guessDie');
+  let rolls = 0;
+  const interval = setInterval(() => {
+    die.textContent = Random.int(1, 6);
+    rolls++;
+    if (rolls >= 6) {
+      clearInterval(interval);
+      die.textContent = value;
+      setTimeout(() => evaluateGuess(value, guess), 500);
+    }
+  }, 80);
+}
+
+function evaluateGuess(value, guess) {
+  const s = game._guessState;
+  const isBig = value >= 4;
+  const correct = (guess === 'big' && isBig) || (guess === 'small' && !isBig);
+
+  if (correct) {
+    s.streak++;
+    const reward = 2 * s.streak;
+    s.totalReward += reward;
+    game.atonement += reward;
+    updateStatus();
+
+    if (s.streak >= 3) {
+      showModal('⚡ 猜大小 · 连胜3次！', `
+        <div class="guess-game">
+          <div class="guess-die">${value}</div>
+          <p style="color:var(--accent)">✓ 猜对了！连胜 ${s.streak} 次，+${reward}赎罪值</p>
+          <p style="color:var(--accent3);font-size:0.85rem">可以选择"全押"——赢了+8赎罪值，输了当场执行中度惩罚</p>
+        </div>
+      `, `<button class="btn btn-secondary" onclick="quitGuessGame()">收手离开</button>
+         <button class="btn btn-danger" onclick="allInGuess()">全押！</button>`);
+    } else {
+      showModal('⚡ 猜大小 · 正确！', `
+        <div class="guess-game">
+          <div class="guess-die">${value}</div>
+          <p style="color:var(--accent)">✓ 猜对了！连胜 ${s.streak} 次，+${reward}赎罪值</p>
+        </div>
+      `, `<button class="btn btn-secondary" onclick="quitGuessGame()">收手离开</button>
+         <button class="btn btn-primary" onclick="renderGuessGame()">继续猜</button>`);
+    }
+  } else {
+    // Wrong - execute punishment
+    showModal('⚡ 猜大小 · 错误！', `
+      <div class="guess-game">
+        <div class="guess-die" style="border-color:var(--accent2)">${value}</div>
+        <p style="color:var(--accent2)">✗ 猜错了！连胜中断，当场执行惩罚</p>
+      </div>
+    `, `<button class="btn btn-danger" onclick="guessFailed()">接受惩罚</button>`);
+  }
+}
+
+function allInGuess() {
+  const value = Random.int(1, 6);
+  const isBig = value >= 4;
+  // 50% chance
+  const win = (Random.float() < 0.5);
+
+  if (win) {
+    game.atonement += 8;
+    updateStatus();
+    showModal('⚡ 全押 · 成功！', `
+      <div class="guess-game">
+        <div class="guess-die">${value}</div>
+        <p style="color:var(--accent);font-size:1.1rem;font-weight:700">🎉 全押成功！+8赎罪值</p>
+      </div>
+    `, `<button class="btn btn-primary" onclick="quitGuessGame()">收手离开</button>`);
+  } else {
+    showModal('⚡ 全押 · 失败！', `
+      <div class="guess-game">
+        <div class="guess-die" style="border-color:var(--accent2)">${value}</div>
+        <p style="color:var(--accent2);font-size:1.1rem;font-weight:700">✗ 全押失败！当场执行中度惩罚</p>
+      </div>
+    `, `<button class="btn btn-danger" onclick="guessFailed('medium')">接受惩罚</button>`);
+  }
+}
+
+function guessFailed(intensity = 'light') {
+  closeModal();
+  const punishment = generatePunishment(intensity);
+  if (!punishment) { quitGuessGame(); return; }
+  showPunishmentModal(punishment, () => {
+    game.punishmentLog.push({ ...punishment, executedAt: game.turnCount, source: 'risk' });
+    updateStatus();
+    quitGuessGame();
+  });
+}
+
+function quitGuessGame() {
+  closeModal();
+  const cb = game._guessState?.callback;
+  game._guessState = null;
+  if (cb) cb();
+}
+
+/* ============================================================
+ *  BOSS QUIZ - English multiple choice question
+ *  Correct → reward, Wrong → spin wheel (punishment) + _bossWin=false
+ * ============================================================ */
+
+// Placeholder question bank — will be replaced with real questions later
+const BOSS_QUESTIONS = [
+  { q: "What ___ your name?", options: ["is", "are", "am", "be"], answer: 0 },
+  { q: "She ___ to school every day.", options: ["go", "goes", "going", "gone"], answer: 1 },
+  { q: "I ___ a student.", options: ["is", "are", "am", "be"], answer: 2 },
+  { q: "He ___ breakfast at 7 am.", options: ["eat", "eats", "eating", "ate"], answer: 1 },
+  { q: "They ___ playing football now.", options: ["is", "am", "are", "be"], answer: 2 },
+  { q: "How ___ books do you have?", options: ["much", "many", "some", "any"], answer: 1 },
+  { q: "The cat is ___ the table.", options: ["in", "on", "at", "to"], answer: 1 },
+  { q: "I have ___ apple.", options: ["a", "an", "the", "some"], answer: 1 },
+  { q: "___ you like tea?", options: ["Do", "Does", "Are", "Is"], answer: 0 },
+  { q: "My birthday is ___ May.", options: ["in", "on", "at", "to"], answer: 0 },
+];
+
+function showBossWheel(callback) {
+  game._bossState = { callback, phase: 'quiz', spun: false, result: null };
+  renderBossQuiz();
+}
+
+function renderBossQuiz() {
+  // Pick a random question
+  const question = Random.choice(BOSS_QUESTIONS);
+  game._bossState.question = question;
+
+  const optionsHtml = question.options.map((opt, i) =>
+    `<button class="btn btn-secondary boss-quiz-option" data-idx="${i}" onclick="answerBossQuiz(${i})" style="width:100%;text-align:left;margin-bottom:6px;padding:10px 14px">
+      <span style="color:var(--muted);margin-right:8px">${String.fromCharCode(65 + i)}.</span>${opt}
+    </button>`
+  ).join('');
+
+  showModal('👑 Boss挑战 · 英语问答', `
+    <div class="boss-quiz-container">
+      <p style="color:var(--muted);font-size:0.82rem;margin-bottom:8px">答对：获得赎罪值奖励 · 答错：转盘惩罚 + 增加清算之日概率</p>
+      <div class="boss-quiz-question" style="font-size:1.05rem;font-weight:600;margin-bottom:12px;padding:12px;background:var(--bg3);border-radius:var(--radius-sm);border-left:3px solid var(--accent)">
+        ${question.q}
+      </div>
+      <div class="boss-quiz-options">${optionsHtml}</div>
+    </div>
+  `, '');
+}
+
+function answerBossQuiz(idx) {
+  const q = game._bossState.question;
+  const isCorrect = idx === q.answer;
+
+  // Disable all options
+  document.querySelectorAll('.boss-quiz-option').forEach(btn => {
+    btn.style.pointerEvents = 'none';
+    btn.style.opacity = '0.6';
+  });
+
+  // Highlight selected
+  const selected = document.querySelector(`.boss-quiz-option[data-idx="${idx}"]`);
+  const correct = document.querySelector(`.boss-quiz-option[data-idx="${q.answer}"]`);
+
+  if (isCorrect) {
+    selected.style.borderColor = 'var(--accent)';
+    selected.style.background = 'rgba(78,205,196,0.15)';
+    correct.style.borderColor = 'var(--accent)';
+    game._bossWin = true;
+    const reward = config?.bossQuizReward || 10;
+    game.atonement += reward;
+    updateStatus();
+
+    document.getElementById('modalContent').querySelector('.modal-actions').innerHTML =
+      `<div style="text-align:center;padding:8px 0">
+        <p style="color:var(--accent);font-size:1.1rem;font-weight:700">🎉 答对了！+${reward}赎罪值</p>
+        <button class="btn btn-primary" onclick="closeModal();proceedAfterBoss()" style="margin-top:8px">继续</button>
+      </div>`;
+  } else {
+    selected.style.borderColor = 'var(--danger)';
+    selected.style.background = 'rgba(255,71,87,0.15)';
+    correct.style.borderColor = 'var(--accent)';
+    correct.style.background = 'rgba(78,205,196,0.1)';
+
+    game._bossFailCount = (game._bossFailCount || 0) + 1;
+    const failPct = Math.round((game._bossFailCount * (config?.bossFailPenalty || 0.05)) * 100);
+
+    document.getElementById('modalContent').querySelector('.modal-actions').innerHTML =
+      `<div style="text-align:center;padding:8px 0">
+        <p style="color:var(--danger);font-size:1.1rem;font-weight:700">✗ 答错了！</p>
+        <p style="color:var(--muted);font-size:0.82rem">正确答案: ${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}</p>
+        <p style="color:var(--accent2);font-size:0.82rem;margin-top:4px">清算之日概率当前${failPct}%</p>
+      </div>
+      <button class="btn btn-primary" onclick="acceptBossPunishment()" style="width:100%;margin-top:8px">接受惩罚</button>`;
+
+    game._bossWin = false;
+  }
+}
+
+function acceptBossPunishment() {
+  game._bossState.phase = 'punish';
+  game.bossFought++;
+  closeModal();
+  const tier = randomIntensity(0);
+  const punishment = generatePunishment(tier);
+  if (punishment) {
+    showPunishmentModal(punishment, () => {
+      game.punishmentLog.push({ ...punishment, executedAt: game.turnCount, source: 'boss' });
+      updateStatus();
+      proceedAfterBoss();
+    });
+  } else {
+    proceedAfterBoss();
+  }
+}
+
+function proceedAfterBoss() {
+  const cb = game._bossState?.callback;
+  game._bossState = null;
+  closeModal();
+  if (cb) cb();
+}
+
+/* ============================================================
+ *  SHOP
+ * ============================================================ */
+function showShop(callback) {
+  game._shopCallback = callback;
+  const items = [
+    { id: 'insurance', icon: '🛡️', name: '保险', desc: '下次Boss失败惩罚降一级', price: 4 },
+    { id: 'shield', icon: '🔰', name: '护盾', desc: '下次惩罚降一级', price: 3 },
+    { id: 'peek', icon: '🔍', name: '窥视镜', desc: '查看前方2格类型', price: 2 },
+    { id: 'fatepeek', icon: '🔮', name: '命运窥视', desc: '查看命运转盘概率', price: 8 },
+  ];
+
+  const itemsHtml = items.map(item => {
+    const owned = game.items.filter(i => i === item.id).length;
+    const canAfford = game.atonement >= item.price;
+    return `<div class="shop-item ${canAfford ? '' : 'disabled'}" onclick="${canAfford ? `buyShopItem('${item.id}', ${item.price})` : ''}">
+      <div class="shop-icon">${item.icon}</div>
+      <div class="shop-info">
+        <div class="shop-name">${item.name} ${owned > 0 ? `(×${owned})` : ''}</div>
+        <div class="shop-desc">${item.desc}</div>
+      </div>
+      <div class="shop-price">${item.price}赎罪</div>
+    </div>`;
+  }).join('');
+
+  showModal('🛒 商店', `
+    <p style="text-align:center;color:var(--muted);margin-bottom:8px">当前赎罪值: <strong style="color:var(--accent)">${game.atonement}</strong></p>
+    <div class="shop-items">${itemsHtml}</div>
+  `, `<button class="btn btn-secondary" onclick="closeModal();exitShop()">离开商店</button>`);
+}
+
+function buyShopItem(itemId, price) {
+  if (game.atonement < price) return;
+  game.atonement -= price;
+  game.items.push(itemId);
+  updateStatus();
+
+  if (itemId === 'peek') {
+    // Show next 2 cells
+    const board = currentBoard();
+    let peekInfo = '';
+    for (let i = 1; i <= 2; i++) {
+      const pos = game.position + i;
+      if (pos < board.length) {
+        const c = board[pos];
+        peekInfo += `前方第${i}格: ${CELL_TYPES[c.type].icon} ${CELL_TYPES[c.type].name}\n`;
+      }
+    }
+    showToast(`🔍 ${peekInfo}`);
+  } else if (itemId === 'fatepeek') {
+    const probs = calculateFateProbabilities();
+    let probInfo = '🔮 命运转盘概率:\n';
+    for (const [k, v] of Object.entries(probs)) {
+      probInfo += `${FATE_NAMES[k]}: ${Math.round(v * 100)}%\n`;
+    }
+    showToast(probInfo);
+  } else {
+    showToast(`✓ 已购买`);
+  }
+  // Re-render shop
+  showShop(game._shopCallback);
+}
+
+function exitShop() {
+  const cb = game._shopCallback;
+  game._shopCallback = null;
+  if (cb) cb();
+}
+
+/* ============================================================
+ *  FATE SYSTEM
+ * ============================================================ */
+const FATE_NAMES = {
+  judgment: '清算之日',
+  originalSin: '原罪',
+  absolution: '无罪',
+  reward: '奖励',
+};
+
+const FATE_INFO = {
+  judgment: { icon: '⚖️', color: 'var(--danger)', desc: '旅途中所有惩罚逐一执行一遍，外加原罪地狱惩罚，最重清算' },
+  originalSin: { icon: '🔥', color: 'var(--accent2)', desc: '地狱难度惩罚，第二重' },
+  absolution: { icon: '🕊️', color: 'var(--accent)', desc: '不再追加任何惩罚' },
+  reward: { icon: '💆', color: 'var(--gold)', desc: '终点是奖励！从奖赏池随机抽取' },
+};
+
+function calculateFateProbabilities() {
+  const cfg = config || {};
+  const K = cfg.fateK || 80;
+  const progress = game.atonement / (game.atonement + K);
+
+  // originalSin goes from fateInitialSin (at progress=0) down to fateMinSin (as progress→1)
+  const initSin = cfg.fateInitialSin ?? 0.98;
+  const minSin  = cfg.fateMinSin ?? 0.08;
+  const sinRange = initSin - minSin;
+
+  // The other two split the remaining share, scaling with progress
+  // At progress=0: nearly 0; as progress→1: they fill the (1 - minSin) space
+  const initOther = (1 - initSin) / 2;  // each gets half of the non-sin share at start
+  const maxOther  = (1 - minSin) / 2;   // each gets half at full progress
+  const absolutionShare = initOther + (maxOther - initOther) * progress * 0.66;  // ~2/3 of remaining
+  const rewardShare     = initOther + (maxOther - initOther) * progress * 0.34;  // ~1/3 of remaining
+  const originalSinShare = initSin - sinRange * progress;
+
+  // Boss failure penalty
+  const failPenalty = cfg.bossFailPenalty ?? 0.05;
+  const failCap = cfg.bossFailCap ?? 0.90;
+  const bossPenalty = Math.min((game._bossFailCount || 0) * failPenalty, failCap);
+  const remaining = 1 - bossPenalty;
+
+  return {
+    judgment:    bossPenalty,
+    originalSin: originalSinShare * remaining,
+    absolution:  absolutionShare * remaining,
+    reward:      rewardShare * remaining,
+  };
+}
+
+function goToFate() {
+  switchPage('fate');
+  renderFateWheel();
+}
+
+function renderFateWheel() {
+  const probs = calculateFateProbabilities();
+  game._fateProbs = probs;
+
+  // Render SVG wheel
+  const wheel = document.getElementById('fateWheel');
+  const colors = {
+    judgment: '#ff4757',
+    originalSin: '#ff6b35',
+    absolution: '#4ecdc4',
+    reward: '#ffd700',
+  };
+
+  let angle = 0;
+  let paths = '';
+  let labels = '';
+  const cx = 100, cy = 100, r = 90;
+
+  for (const [key, prob] of Object.entries(probs)) {
+    const sweep = prob * 360;
+    const endAngle = angle + sweep;
+    const rad1 = (angle - 90) * Math.PI / 180;
+    const rad2 = (endAngle - 90) * Math.PI / 180;
+    const x1 = cx + r * Math.cos(rad1);
+    const y1 = cy + r * Math.sin(rad1);
+    const x2 = cx + r * Math.cos(rad2);
+    const y2 = cy + r * Math.sin(rad2);
+    const largeArc = sweep > 180 ? 1 : 0;
+
+    paths += `<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${largeArc} 1 ${x2},${y2} Z" fill="${colors[key]}" stroke="#0a0a1a" stroke-width="2" opacity="0.85"/>`;
+
+    // Label
+    const midAngle = (angle + endAngle) / 2;
+    const radMid = (midAngle - 90) * Math.PI / 180;
+    const lx = cx + (r * 0.65) * Math.cos(radMid);
+    const ly = cy + (r * 0.65) * Math.sin(radMid);
+    const icon = FATE_INFO[key].icon;
+    labels += `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central" font-size="14">${icon}</text>`;
+
+    angle = endAngle;
+  }
+
+  wheel.innerHTML = paths + labels + `<circle cx="${cx}" cy="${cy}" r="12" fill="#1e1e3a" stroke="#4ecdc4" stroke-width="2"/>`;
+
+  // Render probabilities
+  const probDiv = document.getElementById('fateProbabilities');
+  probDiv.innerHTML = Object.entries(probs).map(([key, prob]) => {
+    const info = FATE_INFO[key];
+    return `<div class="fate-prob-row">
+      <div class="prob-name">${info.icon} ${FATE_NAMES[key]}</div>
+      <div class="prob-bar"><div class="prob-fill" style="width:${prob*100}%;background:${info.color}"></div></div>
+      <div class="prob-val">${Math.round(prob*100)}%</div>
+    </div>`;
+  }).join('');
+}
+
+function spinFateWheel() {
+  const wheel = document.getElementById('fateWheel');
+  const probs = game._fateProbs;
+
+  // Determine result
+  const r = Random.float();
+  let acc = 0;
+  let result = null;
+  for (const [key, prob] of Object.entries(probs)) {
+    acc += prob;
+    if (r < acc) { result = key; break; }
+  }
+  if (!result) result = 'absolution';
+
+  // Calculate target angle
+  let angle = 0;
+  let targetAngle = 0;
+  for (const [key, prob] of Object.entries(probs)) {
+    if (key === result) {
+      targetAngle = angle + prob * 180; // center of the segment
+      break;
+    }
+    angle += prob * 360;
+  }
+
+  // Add multiple full rotations
+  const totalRotation = 360 * 5 + (360 - targetAngle);
+  wheel.style.transform = `rotate(${totalRotation}deg)`;
+
+  // Disable button
+  document.querySelector('button[onclick="spinFateWheel()"]').disabled = true;
+
+  setTimeout(() => executeFate(result), 4500);
+}
+
+function executeFate(result) {
+  game.fateResult = result;
+  const info = FATE_INFO[result];
+
+  switch (result) {
+    case 'judgment':
+      executeFateJudgment(info);
+      break;
+    case 'originalSin':
+      executeFateOriginalSin(info);
+      break;
+    case 'absolution':
+      executeFateAbsolution(info);
+      break;
+    case 'reward':
+      executeFateReward(info);
+      break;
+  }
+}
+
+function executeFateJudgment(info) {
+  // 清算之日 = replay ALL previous punishments + 原罪 (hell punishment)
+  const allPunishments = [...game.punishmentLog];
+  const originalSin = generatePunishment('hell');
+
+  // Build full replay list including original sin
+  const fullList = [...allPunishments];
+  if (originalSin) fullList.push({ ...originalSin, source: '原罪' });
+
+  const totalHits = fullList.reduce((s, p) => s + p.count, 0);
+
+  if (fullList.length === 0) {
+    showFateResult(info, '清算之日', '清算之日降临，但清单是空的。', null);
+    return;
+  }
+
+  const desc = originalSin
+    ? `旅途中所有惩罚逐一执行一遍，外加原罪地狱惩罚！\n共 ${fullList.length} 条惩罚，总计 ${totalHits} 下。\n这是最重的清算。`
+    : `旅途中所有惩罚逐一执行一遍！\n共 ${fullList.length} 条惩罚，总计 ${totalHits} 下。\n这是最重的清算。`;
+
+  showFateResult(info, '清算之日', desc,
+    { allPunishments: fullList, isReplay: true });
+}
+
+function executeFateOriginalSin(info) {
+  // Hell-difficulty punishment
+  const punishment = generatePunishment('hell');
+  showFateResult(info, '原罪',
+    punishment ? `地狱难度惩罚降临：\n${punishment.tool}打${punishment.bodyPart}${punishment.count}下\n${punishment.position}` : '原罪降临，但无可用惩罚',
+    punishment);
+}
+
+function executeFateAbsolution(info) {
+  showFateResult(info, '无罪',
+    `旅途中的惩罚已经够了。\n终点不再追加任何惩罚。\n你被赦免了。`, null);
+}
+
+function executeFateReward(info) {
+  const reward = generateReward();
+  showFateResult(info, '奖励',
+    `终点不是惩罚，而是奖励！\n${reward.name}\n${reward.desc}`, null, reward);
+}
+
+function showFateResult(info, name, desc, punishment, reward) {
+  const content = document.getElementById('fateContent');
+  let punishHtml = '';
+
+  if (punishment && punishment.isReplay) {
+    // Show list of all punishments to replay
+    const intensityLabels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+    const listHtml = punishment.allPunishments.map((p, i) =>
+       `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:0.78rem${p.source === '原罪' ? ';border-top:1px solid rgba(255,71,87,0.3);margin-top:4px;padding-top:6px' : ''}">
+         <span style="color:var(--muted);min-width:20px">${i+1}.</span>
+         <span style="flex:1">${p.tool} × ${p.bodyPart} · ${p.position}${p.source === '原罪' ? ' <span style="color:var(--accent2);font-weight:700">[原罪]</span>' : ''}</span>
+         <span style="color:var(--danger);font-weight:700">${p.count}下</span>
+       </div>`
+     ).join('');
+    punishHtml = `
+      <div class="punish-card" style="margin-top:16px;border-color:${info.color}">
+        <div class="punish-intensity" style="background:rgba(255,71,87,0.2);color:var(--danger)">清算</div>
+        <div style="margin-top:8px">${listHtml}</div>
+      </div>`;
+  } else if (punishment) {
+    const intensityLabels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+    punishHtml = `
+      <div class="punish-card" style="margin-top:16px;border-color:${info.color}">
+        <div class="punish-intensity intensity-${punishment.intensity}">${intensityLabels[punishment.intensity] || '特殊'}</div>
+        <div class="punish-tool">${punishment.tool}</div>
+        <div class="punish-detail">${punishment.bodyPart} · ${punishment.position}</div>
+        <div class="punish-count">${punishment.count}<span class="punish-count-unit"> 下</span></div>
+      </div>`;
+  }
+
+  let rewardHtml = '';
+  if (reward) {
+    rewardHtml = `
+      <div class="punish-card" style="margin-top:16px;border-color:var(--gold)">
+        <div class="punish-intensity" style="background:rgba(255,215,0,0.2);color:var(--gold)">奖赏</div>
+        <div class="punish-tool" style="color:var(--gold)">${reward.name}</div>
+        <div class="punish-detail">${reward.desc}</div>
+      </div>`;
+  }
+
+  content.innerHTML = `
+    <div class="fate-result">
+      <div class="result-icon">${info.icon}</div>
+      <div class="result-name" style="color:${info.color}">${name}</div>
+      <div class="result-desc">${desc.replace(/\n/g, '<br>')}</div>
+      ${punishHtml}${rewardHtml}
+    </div>
+    <div style="width:100%;max-width:360px;margin-top:20px">
+      <button class="btn btn-primary" style="width:100%" onclick="showFullResult()">查看完整记录</button>
+    </div>
+  `;
+}
+
+function showFullResult() {
+  // Save game to history
+  saveGameToHistory();
+  switchPage('result');
+  renderResultPage();
+}
+
+function renderResultPage() {
+  const info = FATE_INFO[game.fateResult];
+  const fateName = FATE_NAMES[game.fateResult];
+  const totalPunished = game.punishmentLog.reduce((s, p) => s + p.count, 0);
+
+  let logHtml = '';
+  if (game.punishmentLog.length > 0) {
+    logHtml = game.punishmentLog.map((p, i) => {
+      const intensityLabels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+      return `<div class="log-item">
+        <div class="log-num">${i + 1}</div>
+        <div class="log-text">${p.tool} × ${p.bodyPart} · ${p.position} <span style="color:var(--muted);font-size:0.72rem">[${intensityLabels[p.intensity]}]${p.source ? ' ·'+p.source : ''}</span></div>
+        <div class="log-count">${p.count}下</div>
+      </div>`;
+    }).join('');
+  } else {
+    logHtml = '<div class="log-empty">旅途中没有触发任何惩罚</div>';
+  }
+
+  document.getElementById('resultContent').innerHTML = `
+    <div class="result-hero">
+      <div class="result-emoji">${info.icon}</div>
+      <h2 style="color:${info.color}">${fateName}</h2>
+      <p style="color:var(--muted)">${info.desc}</p>
+    </div>
+    <div class="info-card">
+      <h3>旅途中执行的惩罚</h3>
+      <div class="punish-log-section" style="padding:0">
+        ${logHtml}
+      </div>
+      ${game.punishmentLog.length > 0 ? `<div class="log-summary"><span>共 ${game.punishmentLog.length} 条惩罚</span><span style="color:var(--accent2);font-weight:700">累计 ${totalPunished} 下</span></div>` : ''}
+    </div>
+    <div class="info-card">
+      <h3>本局统计</h3>
+      <ul>
+        <li>总回合数: ${game.turnCount}</li>
+        <li>赎罪值: ${game.atonement}</li>
+        <li>Boss战: 共${game.bossFought}次 · 失败${game._bossFailCount || 0}次（清算概率${Math.round((game._bossFailCount || 0) * (config?.bossFailPenalty || 0.05) * 100)}%）</li>
+      </ul>
+    </div>
+    <button class="start-btn" onclick="switchPage('home')">再来一局</button>
+  `;
+}
+
+/* ============================================================
+ *  RENDERING
+ * ============================================================ */
+function renderGame() {
+  document.getElementById('layerInfo').textContent = '惩罚飞行棋';
+  document.getElementById('turnInfo').textContent = `回合 ${game.turnCount}`;
+  renderBoard();
+  updateStatus();
+
+  // Reset controls if not mid-turn
+  if (game.diceHistory.length === 0) {
+    document.getElementById('diceDisplay').innerHTML = '';
+    const bossIn = getBossInterval() - game.rollsSinceBoss;
+    document.getElementById('diceHistory').textContent = `回合 ${game.turnCount} · 掷骰移动（距下次Boss: ${bossIn}掷）`;
+    document.getElementById('controlBtns').innerHTML = `<button class="btn btn-primary" onclick="rollDice()">🎲 掷骰移动</button>`;
+    canRoll = true;
+  }
+}
+
+function renderBoard() {
+  const board = currentBoard();
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+
+  const TILE = 50, GAP = 6;
+  const STEP = TILE + GAP;
+  const COLS = board._cols || 6;
+  const rows = Math.ceil(board.length / COLS);
+
+  // Calculate serpentine positions
+  const positions = [];
+  for (let i = 0; i < board.length; i++) {
+    const row = Math.floor(i / COLS);
+    const col = row % 2 === 0 ? (i % COLS) : (COLS - 1 - (i % COLS));
+    const x = col * STEP;
+    const y = (rows - 1 - row) * STEP; // bottom = start, top = end
+    positions.push({ x, y });
+  }
+
+  const boardW = COLS * STEP;
+  const boardH = rows * STEP;
+  boardEl.style.width = boardW + 'px';
+  boardEl.style.height = boardH + 'px';
+
+  // SVG path connector
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('board-svg');
+  svg.setAttribute('width', boardW);
+  svg.setAttribute('height', boardH);
+  svg.setAttribute('viewBox', `0 0 ${boardW} ${boardH}`);
+
+  let pathD = '';
+  for (let i = 0; i < positions.length; i++) {
+    const cx = positions[i].x + TILE / 2;
+    const cy = positions[i].y + TILE / 2;
+    if (i === 0) pathD += `M ${cx} ${cy}`;
+    else pathD += ` L ${cx} ${cy}`;
+  }
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', pathD);
+  path.setAttribute('stroke', 'rgba(78,205,196,0.15)');
+  path.setAttribute('stroke-width', '3');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke-dasharray', '4,4');
+  svg.appendChild(path);
+  boardEl.appendChild(svg);
+
+  // Render tiles
+  for (let i = 0; i < board.length; i++) {
+    const cell = board[i];
+    const cellType = CELL_TYPES[cell.type] || CELL_TYPES.rest;
+    let stateClass = 'future';
+    if (i < game.position) stateClass = 'passed';
+    else if (i === game.position) stateClass = 'current';
+
+    let displayType = cellType.color;
+    let displayIcon = cellType.icon;
+    let displayLabel = '';
+
+    if (cell.isEnd) {
+      displayType = 'end'; displayIcon = '🏁'; displayLabel = '终点';
+    } else if (cell.type === 'start') {
+      displayLabel = '起点';
+    }
+
+    const tile = document.createElement('div');
+    tile.className = `tile tile-type-${displayType} ${stateClass}`;
+    tile.style.left = positions[i].x + 'px';
+    tile.style.top = positions[i].y + 'px';
+    tile.innerHTML = `
+      <div class="tile-side"></div>
+      <div class="tile-top">
+        <span style="font-size:1.1rem">${displayIcon}</span>
+        ${displayLabel ? `<div class="tile-label">${displayLabel}</div>` : ''}
+      </div>
+      <div class="tile-num">${i + 1}</div>
+    `;
+    boardEl.appendChild(tile);
+  }
+
+  // Player token
+  const playerPos = positions[game.position];
+  if (playerPos) {
+    const player = document.createElement('div');
+    player.className = 'player-3d';
+    player.style.left = (playerPos.x + TILE / 2) + 'px';
+    player.style.top = (playerPos.y + TILE / 2) + 'px';
+    player.innerHTML = `
+      <div class="player-3d-body">🧑</div>
+      <div class="player-3d-shadow"></div>
+    `;
+    boardEl.appendChild(player);
+  }
+}
+
+function updateStatus() {
+  const totalHits = game.punishmentLog.reduce((s, p) => s + p.count, 0);
+  document.getElementById('statPunishCount').textContent = `${game.punishmentLog.length}条 / ${totalHits}下`;
+  document.getElementById('statAtone').textContent = game.atonement;
+  document.getElementById('statBirth').textContent = game.birthRevealed ? '🔓' : '🔒';
+
+  // Boss countdown
+  const bossIn = getBossInterval() - game.rollsSinceBoss;
+  const bossEl = document.getElementById('bossCountdown');
+  if (bossEl) bossEl.textContent = `👑 ${bossIn}掷`;
+
+  // Atone bar (max 50 for display)
+  const atonePct = Math.min(100, (game.atonement / 50) * 100);
+  document.getElementById('atoneBarFill').style.width = atonePct + '%';
+}
+
+/* ============================================================
+ *  MODAL SYSTEM
+ * ============================================================ */
+function showModal(title, body, actions) {
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-title">${title}</div>
+    <div class="modal-body">${body}</div>
+    <div class="modal-actions">${actions}</div>
+  `;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+/* ============================================================
+ *  NAVIGATION
+ * ============================================================ */
+function switchPage(pageName) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const page = document.getElementById('page-' + pageName);
+  if (page) page.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navItem = document.querySelector(`.nav-item[data-page="${pageName}"]`);
+  if (navItem) navItem.classList.add('active');
+
+  if (pageName === 'home') updateConfigStats();
+  if (pageName === 'config') renderConfigPage();
+  if (pageName === 'history') renderHistoryPage();
+
+  // Update boss interval display on home page
+  const ruleEl = document.getElementById('ruleBossInterval');
+  if (ruleEl) ruleEl.textContent = getBossInterval();
+}
+
+/* ============================================================
+ *  HOME STATS
+ * ============================================================ */
+function updateConfigStats() {
+  const stats = document.getElementById('configStats');
+  if (!config) loadConfig();
+  stats.innerHTML = `
+    <div class="config-stat">工具 <strong>${config.tools.length}</strong></div>
+    <div class="config-stat">部位 <strong>${config.bodyParts.length}</strong></div>
+    <div class="config-stat">姿势 <strong>${config.positions.length}</strong></div>
+    <div class="config-stat">奖赏 <strong>${config.rewards.length}</strong></div>
+  `;
+}
+
+/* ============================================================
+ *  CONFIG PAGE (Full Independent Editor)
+ * ============================================================ */
+function renderConfigPage() {
+  const section = document.getElementById('configSection');
+  section.innerHTML = `
+    <div class="info-card">
+      <h3>⚙️ 配置管理</h3>
+      <p style="color:var(--muted);font-size:0.82rem;margin-bottom:10px">惩罚飞行棋的独立配置。修改后自动保存。</p>
+      <div class="config-stats" style="margin-bottom:8px">
+        <div class="config-stat">工具 <strong>${config.tools.length}</strong></div>
+        <div class="config-stat">部位 <strong>${config.bodyParts.length}</strong></div>
+        <div class="config-stat">姿势 <strong>${config.positions.length}</strong></div>
+        <div class="config-stat">奖赏 <strong>${config.rewards.length}</strong></div>
+      </div>
+      <div class="config-actions">
+        <button class="btn btn-secondary" onclick="exportConfig()">导出配置</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('importConfigFile').click()">导入配置</button>
+        <button class="btn btn-danger" onclick="resetConfig()">重置</button>
+      </div>
+      <input type="file" id="importConfigFile" accept=".json" style="display:none" onchange="importConfig(event)">
+    </div>
+
+    ${renderToolsConfig()}
+    ${renderBodyPartsConfig()}
+    ${renderPositionsConfig()}
+    ${renderRewardsConfig()}
+    ${renderCountConfig()}
+    ${renderGameSettingsConfig()}
+  `;
+}
+
+function renderToolsConfig() {
+  const items = config.tools.map((t, i) => `
+    <div class="config-item-row">
+      <input type="text" value="${t.name}" onchange="updateConfigItem('tools',${i},'name',this.value)" placeholder="名称">
+      <span class="item-label">强度</span>
+      <input type="number" value="${t.intensity}" min="1" max="10" onchange="updateConfigItem('tools',${i},'intensity',parseInt(this.value))">
+      <span class="item-label">权重</span>
+      <input type="number" value="${t.ratio}" min="0" onchange="updateConfigItem('tools',${i},'ratio',parseInt(this.value))">
+      <button class="delete-btn" onclick="deleteConfigItem('tools',${i})">✕</button>
+    </div>
+  `).join('');
+  return configGroup('tools', '🔨 工具配置', `${config.tools.length}个工具`,
+    items + `<button class="config-add-btn" onclick="addConfigItem('tools')">+ 添加工具</button>`);
+}
+
+function renderBodyPartsConfig() {
+  const items = config.bodyParts.map((b, i) => `
+    <div class="config-item-row">
+      <input type="text" value="${b.name}" onchange="updateConfigItem('bodyParts',${i},'name',this.value)" placeholder="名称">
+      <span class="item-label">敏感</span>
+      <input type="number" value="${b.sensitivity}" min="1" max="10" onchange="updateConfigItem('bodyParts',${i},'sensitivity',parseInt(this.value))">
+      <span class="item-label">权重</span>
+      <input type="number" value="${b.ratio}" min="0" onchange="updateConfigItem('bodyParts',${i},'ratio',parseInt(this.value))">
+      <button class="delete-btn" onclick="deleteConfigItem('bodyParts',${i})">✕</button>
+    </div>
+  `).join('');
+  return configGroup('bodyParts', '🍑 部位配置', `${config.bodyParts.length}个部位`,
+    items + `<button class="config-add-btn" onclick="addConfigItem('bodyParts')">+ 添加部位</button>`);
+}
+
+function renderPositionsConfig() {
+  const allParts = config.bodyParts.map(b => b.name);
+  const items = config.positions.map((p, i) => {
+    const checkboxes = allParts.map(partName => {
+      const checked = p.compatible && p.compatible.includes(partName) ? 'checked' : '';
+      return `<label style="font-size:0.72rem;color:var(--muted);display:flex;align-items:center;gap:2px"><input type="checkbox" ${checked} onchange="togglePositionCompat(${i},'${partName}')">${partName}</label>`;
+    }).join('');
+    return `
+      <div class="config-item-row" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;gap:6px;align-items:center;width:100%">
+          <input type="text" value="${p.name}" onchange="updateConfigItem('positions',${i},'name',this.value)" placeholder="名称">
+          <span class="item-label">权重</span>
+          <input type="number" value="${p.ratio}" min="0" onchange="updateConfigItem('positions',${i},'ratio',parseInt(this.value))">
+          <button class="delete-btn" onclick="deleteConfigItem('positions',${i})">✕</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">${checkboxes}</div>
+      </div>
+    `;
+  }).join('');
+  return configGroup('positions', '🧎 姿势配置', `${config.positions.length}个姿势`,
+    items + `<button class="config-add-btn" onclick="addConfigItem('positions')">+ 添加姿势</button>`);
+}
+
+function renderRewardsConfig() {
+  const items = config.rewards.map((r, i) => `
+    <div class="config-item-row" style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;gap:6px;align-items:center;width:100%">
+        <input type="text" value="${r.name}" onchange="updateConfigItem('rewards',${i},'name',this.value)" placeholder="奖赏名称" style="flex:1">
+        <button class="delete-btn" onclick="deleteConfigItem('rewards',${i})">✕</button>
+      </div>
+      <input type="text" value="${r.desc || ''}" onchange="updateConfigItem('rewards',${i},'desc',this.value)" placeholder="描述" style="width:100%;margin-top:4px">
+    </div>
+  `).join('');
+  return configGroup('rewards', '🎁 奖赏池配置', `${config.rewards.length}个奖赏`,
+    items + `<button class="config-add-btn" onclick="addConfigItem('rewards')">+ 添加奖赏</button>`);
+}
+
+function renderCountConfig() {
+  const levels = ['light', 'medium', 'heavy', 'hell'];
+  const labels = { light: '轻度', medium: '中度', heavy: '重度', hell: '地狱' };
+  const rows = levels.map(level => {
+    const c = config.count[level];
+    return `
+      <div class="config-count-row">
+        <span style="color:var(--accent)">${labels[level]}</span>
+        <input type="number" value="${c.min}" min="1" onchange="updateCount('${level}','min',parseInt(this.value))" title="最小值">
+        <input type="number" value="${c.max}" min="1" onchange="updateCount('${level}','max',parseInt(this.value))" title="最大值">
+        <input type="number" value="${c.step}" min="1" onchange="updateCount('${level}','step',parseInt(this.value))" title="步长">
+      </div>
+    `;
+  }).join('');
+  return configGroup('count', '📐 数量范围', '惩罚次数配置',
+    `<div class="config-count-row config-count-header"><span>等级</span><span>最小</span><span>最大</span><span>步长</span></div>${rows}`);
+}
+
+function renderGameSettingsConfig() {
+  const cfg = config;
+  const numInput = (val, min, max, step, handler) =>
+    `<input type="number" value="${val}" min="${min}" max="${max}" step="${step || 1}"
+      onchange="${handler}"
+      style="width:70px;padding:6px 8px;background:var(--bg3);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--fg)">`;
+  const row = (label, input, hint) =>
+    `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+      <span style="min-width:130px;font-size:0.85rem">${label}</span>
+      ${input}
+      <span style="color:var(--muted);font-size:0.75rem;flex:1;min-width:100px">${hint || ''}</span>
+    </div>`;
+
+  return configGroup('gameSettings', '🎮 游戏设置', 'Boss/概率/赎罪值',
+    `<div style="padding:8px 0">
+      <div style="font-size:0.8rem;color:var(--accent);margin-bottom:6px;font-weight:600">Boss战</div>
+      ${row('Boss触发掷骰数', numInput(cfg.bossInterval || 3, 1, 20, 1, `updateGameSetting('bossInterval',parseInt(this.value),1,20)`), '每N次掷骰触发Boss英语问答')}
+      ${row('答对奖励赎罪值', numInput(cfg.bossQuizReward || 10, 1, 100, 1, `updateGameSetting('bossQuizReward',parseInt(this.value),1,100)`), '答对Boss题目获得的赎罪值')}
+      ${row('失败清算加成', numInput(Math.round((cfg.bossFailPenalty || 0.05)*100), 1, 30, 1, `updateGameSettingPercent('bossFailPenalty',parseInt(this.value),1,30)`), '每次Boss失败增加的清算之日概率(%)')}
+      ${row('清算概率封顶', numInput(Math.round((cfg.bossFailCap || 0.90)*100), 10, 100, 1, `updateGameSettingPercent('bossFailCap',parseInt(this.value),10,100)`), '清算之日概率最高值(%)')}
+
+      <div style="font-size:0.8rem;color:var(--accent);margin:12px 0 6px;font-weight:600">命运概率曲线</div>
+      ${row('饱和速度K', numInput(cfg.fateK || 80, 10, 500, 5, `updateGameSetting('fateK',parseInt(this.value),10,500)`), '越大赎罪值影响越慢')}
+      ${row('原罪初始概率', numInput(Math.round((cfg.fateInitialSin || 0.98)*100), 50, 100, 1, `updateGameSettingPercent('fateInitialSin',parseInt(this.value),50,100)`), '赎罪值=0时的原罪概率(%)')}
+      ${row('原罪最低概率', numInput(Math.round((cfg.fateMinSin || 0.08)*100), 0, 50, 1, `updateGameSettingPercent('fateMinSin',parseInt(this.value),0,50)`), '赎罪值极高时的原罪下限(%)')}
+
+      <div style="font-size:0.8rem;color:var(--accent);margin:12px 0 6px;font-weight:600">赎罪值强度倍率</div>
+      ${row('轻度倍率', numInput(cfg.atoneMultipliers?.light ?? 1, 0, 20, 1, `updateAtoneMultiplier('light',parseInt(this.value),0,20)`), '赎罪值 = 下数 × 倍率')}
+      ${row('中度倍率', numInput(cfg.atoneMultipliers?.medium ?? 2, 0, 20, 1, `updateAtoneMultiplier('medium',parseInt(this.value),0,20)`), '')}
+      ${row('重度倍率', numInput(cfg.atoneMultipliers?.heavy ?? 3, 0, 20, 1, `updateAtoneMultiplier('heavy',parseInt(this.value),0,20)`), '')}
+      ${row('地狱倍率', numInput(cfg.atoneMultipliers?.hell ?? 5, 0, 20, 1, `updateAtoneMultiplier('hell',parseInt(this.value),0,20)`), '')}
+
+      <div style="font-size:0.8rem;color:var(--accent);margin:12px 0 6px;font-weight:600">惩罚强度概率</div>
+      ${row('轻度概率', numInput(Math.round((cfg.intensityProbs?.light ?? 0.50)*100), 0, 100, 1, `updateIntensityProb('light',parseInt(this.value))`), '抽到轻度次数范围的概率(%)')}
+      ${row('中度概率', numInput(Math.round((cfg.intensityProbs?.medium ?? 0.30)*100), 0, 100, 1, `updateIntensityProb('medium',parseInt(this.value))`), '')}
+      ${row('重度概率', numInput(Math.round((cfg.intensityProbs?.heavy ?? 0.15)*100), 0, 100, 1, `updateIntensityProb('heavy',parseInt(this.value))`), '')}
+      ${row('地狱概率', numInput(Math.round((cfg.intensityProbs?.hell ?? 0.05)*100), 0, 100, 1, `updateIntensityProb('hell',parseInt(this.value))`), '')}
+      <div style="font-size:0.72rem;color:var(--muted);margin-top:-4px;margin-bottom:4px">四个概率自动归一化，无需加起来等于100</div>
+    </div>`);
+}
+
+function updateGameSetting(key, val, min, max) {
+  config[key] = Math.max(min, Math.min(max, val));
+  saveConfig();
+  showToast(`${key} 已更新为 ${config[key]}`);
+}
+
+function updateGameSettingPercent(key, val, min, max) {
+  config[key] = Math.max(min, Math.min(max, val)) / 100;
+  saveConfig();
+  showToast(`${key} 已更新为 ${val}%`);
+}
+
+function updateAtoneMultiplier(intensity, val, min, max) {
+  if (!config.atoneMultipliers) config.atoneMultipliers = { light: 1, medium: 2, heavy: 3, hell: 5 };
+  config.atoneMultipliers[intensity] = Math.max(min, Math.min(max, val));
+  saveConfig();
+  showToast(`${intensity}倍率已设为 ${config.atoneMultipliers[intensity]}`);
+}
+
+function updateBossInterval(val) {
+  config.bossInterval = Math.max(1, Math.min(20, val || 3));
+  saveConfig();
+  showToast(`Boss频率已设为${config.bossInterval}次掷骰`);
+}
+
+function updateIntensityProb(tier, val) {
+  if (!config.intensityProbs) config.intensityProbs = { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 };
+  config.intensityProbs[tier] = Math.max(0, Math.min(100, val)) / 100;
+  // Auto-normalize
+  const total = Object.values(config.intensityProbs).reduce((s, v) => s + v, 0);
+  if (total > 0) {
+    for (const k in config.intensityProbs) config.intensityProbs[k] /= total;
+  }
+  saveConfig();
+  const pct = Math.round(config.intensityProbs[tier] * 100);
+  showToast(`${tier}概率归一化后为 ${pct}%`);
+  renderConfigPage();
+}
+
+function configGroup(id, title, subtitle, body) {
+  return `
+    <div class="config-group">
+      <div class="config-group-header" onclick="toggleConfigGroup('${id}')">
+        <span>${title}</span>
+        <span style="font-size:0.75rem;color:var(--muted)">${subtitle} <span class="toggle-icon">▶</span></span>
+      </div>
+      <div class="config-group-body" id="configGroup-${id}">${body}</div>
+    </div>
+  `;
+}
+
+function toggleConfigGroup(id) {
+  const body = document.getElementById('configGroup-' + id);
+  const header = body.previousElementSibling;
+  body.classList.toggle('open');
+  header.classList.toggle('open');
+}
+
+function updateConfigItem(arr, index, field, value) {
+  config[arr][index][field] = value;
+  saveConfig();
+}
+
+function deleteConfigItem(arr, index) {
+  if (config[arr].length <= 1) { showToast('至少保留1项'); return; }
+  config[arr].splice(index, 1);
+  saveConfig();
+  renderConfigPage();
+}
+
+function addConfigItem(arr) {
+  if (arr === 'tools') config.tools.push({ name: '新工具', intensity: 3, ratio: 5 });
+  else if (arr === 'bodyParts') config.bodyParts.push({ name: '新部位', sensitivity: 5, ratio: 10 });
+  else if (arr === 'positions') config.positions.push({ name: '新姿势', ratio: 10, compatible: config.bodyParts.map(b => b.name) });
+  else if (arr === 'rewards') config.rewards.push({ name: '新奖赏', desc: '描述' });
+  saveConfig();
+  renderConfigPage();
+  // Open the group
+  setTimeout(() => {
+    const body = document.getElementById('configGroup-' + arr);
+    if (body && !body.classList.contains('open')) toggleConfigGroup(arr);
+  }, 50);
+}
+
+function togglePositionCompat(posIndex, partName) {
+  const compat = config.positions[posIndex].compatible || [];
+  const idx = compat.indexOf(partName);
+  if (idx >= 0) compat.splice(idx, 1);
+  else compat.push(partName);
+  config.positions[posIndex].compatible = compat;
+  saveConfig();
+}
+
+function updateCount(level, field, value) {
+  config.count[level][field] = value;
+  saveConfig();
+}
+
+function resetConfig() {
+  showModal('确认重置', '<p style="text-align:center;color:var(--muted)">将恢复为默认配置，当前配置会丢失。确定吗？</p>',
+    `<button class="btn btn-secondary" onclick="closeModal()">取消</button>
+     <button class="btn btn-danger" onclick="closeModal();doResetConfig()">重置</button>`);
+}
+
+function doResetConfig() {
+  config = deepCopy(DEFAULT_CONFIG);
+  saveConfig();
+  showToast('✓ 已重置为默认配置');
+  renderConfigPage();
+  updateConfigStats();
+}
+
+function exportConfig() {
+  const data = JSON.stringify(config, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'punishment-game-config.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✓ 配置已导出');
+}
+
+function importConfig(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported.tools || !imported.bodyParts || !imported.positions) {
+        showToast('✗ 配置文件格式错误');
+        return;
+      }
+      config = imported;
+      if (!config.rewards) config.rewards = deepCopy(DEFAULT_CONFIG.rewards);
+      if (!config.count) config.count = deepCopy(DEFAULT_CONFIG.count);
+      if (!config.specials) config.specials = deepCopy(DEFAULT_CONFIG.specials);
+      saveConfig();
+      showToast('✓ 配置已导入');
+      renderConfigPage();
+      updateConfigStats();
+    } catch(err) {
+      showToast('✗ 导入失败: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* ============================================================
+ *  HISTORY
+ * ============================================================ */
+function saveGameToHistory() {
+  let history = [];
+  try {
+    const saved = localStorage.getItem(GAME_STORAGE_KEY);
+    if (saved) history = JSON.parse(saved);
+  } catch(e) {}
+
+  const totalHits = game.punishmentLog.reduce((s, p) => s + p.count, 0);
+  history.unshift({
+    date: new Date().toISOString(),
+    fateResult: game.fateResult,
+    fateName: FATE_NAMES[game.fateResult],
+    punishmentCount: game.punishmentLog.length,
+    totalHits,
+    atonement: game.atonement,
+    turnCount: game.turnCount,
+    bossFought: game.bossFought,
+    bossFailCount: game._bossFailCount || 0,
+    birthRevealed: game.birthRevealed,
+    birthPunishment: game.birthRevealed ? game.birthPunishment : null,
+    punishmentLog: game.punishmentLog,
+  });
+
+  // Keep last 50
+  if (history.length > 50) history = history.slice(0, 50);
+
+  try {
+    localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(history));
+  } catch(e) {}
+}
+
+function renderHistoryPage() {
+  let history = [];
+  try {
+    const saved = localStorage.getItem(GAME_STORAGE_KEY);
+    if (saved) history = JSON.parse(saved);
+  } catch(e) {}
+
+  const section = document.getElementById('historySection');
+  if (history.length === 0) {
+    section.innerHTML = '<div class="info-card"><p style="text-align:center;color:var(--muted)">还没有游戏记录</p></div>';
+    return;
+  }
+
+  section.innerHTML = history.map(h => {
+    const info = FATE_INFO[h.fateResult];
+    const date = new Date(h.date).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return `<div class="info-card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-size:1.3rem">${info.icon}</span>
+        <span style="font-weight:700;color:${info.color}">${h.fateName}</span>
+        <span style="flex:1"></span>
+        <span style="font-size:0.72rem;color:var(--muted)">${date}</span>
+      </div>
+      <div style="font-size:0.82rem;color:var(--muted)">
+        惩罚 ${h.punishmentCount} 条 / ${h.totalHits} 下 · 赎罪值 ${h.atonement} · ${h.turnCount}回合
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+ *  TOAST
+ * ============================================================ */
+let toastTimer = null;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+/* ============================================================
+ *  INIT
+ * ============================================================ */
+loadConfig();
+updateConfigStats();
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'modalOverlay') {
+    // Don't close during punishment execution or boss
+    const modal = document.getElementById('modalContent');
+    if (!modal.querySelector('.punish-card.executing')) {
+      closeModal();
+    }
+  }
+});
+
+</script>
+</body>
+</html>

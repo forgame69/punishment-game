@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>惩罚飞行棋 · 构思方案 v3</title>
+<style>
+@font-face {
+  font-family: 'Outfit';
+  src: url('./assets/fonts/Outfit-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Outfit';
+  src: url('./assets/fonts/Outfit-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --bg: #0a0a1a;
+  --bg2: #141428;
+  --bg3: #1e1e3a;
+  --ink: #e2e2f0;
+  --muted: #8888aa;
+  --rule: #2a2a4a;
+  --accent: #4ecdc4;
+  --accent2: #ff6b6b;
+  --accent3: #feca57;
+  --accent4: #54a0ff;
+  --accent5: #a55eea;
+  --danger: #ff4757;
+  --gold: #ffd700;
+  --radius: 10px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Outfit', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container { max-width: 780px; margin: 0 auto; padding: 0 20px; }
+
+.hero {
+  background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 50%, #0a0a1a 100%);
+  padding: 60px 24px 40px;
+  text-align: center;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 50%, rgba(78,205,196,0.08) 0%, transparent 50%),
+              radial-gradient(circle at 70% 50%, rgba(255,107,107,0.06) 0%, transparent 50%);
+}
+.hero-content { position: relative; z-index: 1; }
+.hero h1 {
+  font-size: 2rem; font-weight: 700; margin-bottom: 8px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent3) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero .sub { color: var(--muted); font-size: 0.92rem; }
+.hero .tags {
+  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.hero .tag {
+  font-size: 0.72rem; padding: 3px 12px; border-radius: 16px;
+  background: var(--bg2); border: 1px solid var(--rule); color: var(--muted);
+}
+.hero .version {
+  display: inline-block; margin-top: 10px; font-size: 0.7rem;
+  color: var(--gold); border: 1px solid var(--gold); padding: 2px 10px;
+  border-radius: 12px; opacity: 0.7;
+}
+
+section { padding: 40px 0; border-bottom: 1px solid var(--rule); }
+section:last-child { border-bottom: none; }
+
+h2 {
+  font-size: 1.35rem; font-weight: 700; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+h2 .num {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.82rem; flex-shrink: 0;
+}
+h3 { font-size: 1.05rem; color: var(--accent); margin: 20px 0 8px; font-weight: 700; }
+h4 { font-size: 0.95rem; margin: 14px 0 6px; font-weight: 700; }
+p { margin-bottom: 10px; }
+strong { color: var(--accent3); }
+mark { background: none; color: var(--accent); font-weight: 600; }
+ul, ol { margin: 6px 0 12px 18px; }
+li { margin-bottom: 4px; }
+
+.card {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 16px; margin: 12px 0;
+}
+.card-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px; margin: 12px 0;
+}
+.mini-card {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 14px;
+}
+.mini-card h4 { margin-top: 0; color: var(--accent); }
+.mini-card .icon { font-size: 1.5rem; margin-bottom: 6px; }
+
+.callout {
+  border-left: 4px solid var(--accent);
+  background: rgba(78,205,196,0.05);
+  padding: 12px 16px; border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 12px 0;
+}
+.callout.warn { border-left-color: var(--accent3); background: rgba(254,202,87,0.05); }
+.callout.danger { border-left-color: var(--accent2); background: rgba(255,107,107,0.05); }
+.callout.gold { border-left-color: var(--gold); background: rgba(255,215,0,0.05); }
+.callout p:last-child { margin-bottom: 0; }
+
+.table-wrap {
+  overflow-x: auto; border: 1px solid var(--rule);
+  border-radius: var(--radius); margin: 12px 0;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+th {
+  background: var(--bg3); color: var(--accent); font-weight: 700;
+  text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--rule);
+  white-space: nowrap;
+}
+td { padding: 7px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tbody tr:hover { background: var(--bg3); }
+
+.flow-diagram { display: flex; flex-direction: column; gap: 0; margin: 16px 0; }
+.flow-step {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 14px 16px;
+  position: relative; display: flex; align-items: flex-start; gap: 12px;
+}
+.flow-step .step-num {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.78rem; font-weight: 700; flex-shrink: 0;
+}
+.flow-step .step-num.danger { background: var(--accent2); }
+.flow-step .step-num.warn { background: var(--accent3); }
+.flow-step .step-num.gold { background: var(--gold); }
+.flow-step:not(:last-child)::after {
+  content: '↓'; position: absolute; bottom: -14px; left: 28px;
+  color: var(--muted); font-size: 1rem; z-index: 1;
+}
+.flow-step .step-content { flex: 1; }
+.flow-step .step-title { font-weight: 700; margin-bottom: 2px; }
+.flow-step .step-desc { font-size: 0.82rem; color: var(--muted); }
+
+.node-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600;
+  margin: 2px;
+}
+.node-punish { background: rgba(255,107,107,0.15); color: var(--accent2); }
+.node-risk { background: rgba(254,202,87,0.15); color: var(--accent3); }
+.node-bonus { background: rgba(78,205,196,0.15); color: var(--accent); }
+.node-shop { background: rgba(84,160,255,0.15); color: var(--accent4); }
+.node-rest { background: rgba(136,136,170,0.15); color: var(--muted); }
+.node-unknown { background: rgba(165,94,234,0.15); color: var(--accent5); }
+.node-boss { background: rgba(165,94,234,0.15); color: var(--accent5); }
+
+.map-preview {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 20px; margin: 12px 0;
+  font-family: monospace; font-size: 0.82rem; overflow-x: auto;
+}
+.map-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 4px; margin-bottom: 4px;
+}
+.map-node {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.9rem; border: 1px solid var(--rule); background: var(--bg3);
+}
+.map-node.start { background: rgba(78,205,196,0.2); border-color: var(--accent); }
+.map-node.end { background: rgba(255,215,0,0.2); border-color: var(--gold); }
+.map-node.punish { background: rgba(255,107,107,0.15); border-color: rgba(255,107,107,0.4); }
+.map-node.bonus { background: rgba(78,205,196,0.15); border-color: var(--accent); }
+.map-node.risk { background: rgba(254,202,87,0.1); border-color: rgba(254,202,87,0.3); }
+.map-node.shop { background: rgba(84,160,255,0.15); border-color: var(--accent4); }
+.map-node.rest { background: rgba(136,136,170,0.1); border-color: var(--muted); }
+.map-node.unknown { background: rgba(165,94,234,0.1); border-color: var(--accent5); }
+.map-node.boss { background: rgba(165,94,234,0.2); border-color: var(--accent5); }
+.map-arrow { color: var(--muted); font-size: 0.7rem; }
+.map-legend {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+  justify-content: center;
+}
+.map-legend-item {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 0.72rem; color: var(--muted);
+}
+.map-legend-item .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.compare-card {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 14px;
+}
+.compare-card h4 { margin-top: 0; }
+.compare-card.old { border-left: 3px solid var(--muted); }
+.compare-card.new { border-left: 3px solid var(--accent); }
+
+.phase-list { position: relative; padding-left: 24px; }
+.phase-list::before {
+  content: ''; position: absolute; left: 7px; top: 4px; bottom: 4px;
+  width: 2px; background: var(--rule);
+}
+.phase-item { position: relative; margin-bottom: 16px; }
+.phase-item::before {
+  content: ''; position: absolute; left: -20px; top: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--bg);
+}
+
+/* Punishment log (executed) */
+.punish-log {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 14px; margin: 12px 0;
+}
+.log-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; margin-bottom: 6px;
+  background: var(--bg3); border-radius: 8px;
+  border-left: 3px solid var(--accent2);
+  font-size: 0.85rem; opacity: 0.7;
+}
+.log-item .log-num {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent2); color: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.72rem; font-weight: 700; flex-shrink: 0;
+}
+.log-item .log-text { flex: 1; }
+.log-item .log-count { font-weight: 700; color: var(--accent3); }
+.log-item .log-status { font-size: 0.72rem; color: var(--accent); }
+
+/* Fate wheel mockup */
+.fate-wheel {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 20px; margin: 12px 0;
+  text-align: center;
+}
+.fate-wheel svg { max-width: 320px; }
+.fate-ending {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px; margin-bottom: 8px;
+  background: var(--bg3); border-radius: 8px;
+  border-left: 3px solid var(--rule);
+}
+.fate-ending.judgment { border-left-color: var(--danger); }
+.fate-ending.reckoning { border-left-color: var(--accent2); }
+.fate-ending.destiny { border-left-color: var(--accent5); }
+.fate-ending.absolution { border-left-color: var(--accent); }
+.fate-ending.reward { border-left-color: var(--gold); }
+.fate-ending .ending-icon { font-size: 1.5rem; flex-shrink: 0; }
+.fate-ending .ending-body { flex: 1; }
+.fate-ending .ending-name { font-weight: 700; margin-bottom: 2px; }
+.fate-ending .ending-desc { font-size: 0.82rem; color: var(--muted); }
+.fate-ending .ending-prob {
+  font-size: 0.75rem; font-weight: 700; padding: 2px 8px;
+  border-radius: 10px; flex-shrink: 0;
+}
+
+/* Birth punishment lock */
+.birth-punish {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px; margin: 12px 0;
+  background: linear-gradient(135deg, rgba(165,94,234,0.1), rgba(165,94,234,0.03));
+  border: 1px solid rgba(165,94,234,0.3);
+  border-radius: var(--radius);
+}
+.birth-punish .lock-icon { font-size: 2rem; }
+.birth-punish .lock-body { flex: 1; }
+.birth-punish .lock-title { font-weight: 700; color: var(--accent5); }
+.birth-punish .lock-desc { font-size: 0.82rem; color: var(--muted); }
+
+/* Atonement meter */
+.atonement-bar {
+  background: var(--bg3); border-radius: 10px; padding: 4px;
+  margin: 8px 0; height: 28px; position: relative; overflow: hidden;
+}
+.atonement-fill {
+  height: 100%; border-radius: 8px;
+  background: linear-gradient(90deg, var(--accent), var(--accent3));
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 10px; font-size: 0.78rem; font-weight: 700; color: var(--bg);
+  transition: width 0.5s ease;
+}
+
+/* Turn log */
+.turn-log {
+  background: var(--bg2); border: 1px solid var(--rule);
+  border-radius: var(--radius); padding: 14px; margin: 12px 0;
+  font-size: 0.85rem;
+}
+.turn-entry {
+  padding: 8px 0; border-bottom: 1px solid var(--rule);
+}
+.turn-entry:last-child { border-bottom: none; }
+.turn-entry .turn-label {
+  font-weight: 700; color: var(--accent4); font-size: 0.78rem;
+  margin-bottom: 2px;
+}
+.turn-entry .turn-detail { color: var(--muted); font-size: 0.82rem; }
+.turn-entry .turn-result { margin-top: 4px; }
+.turn-entry .turn-result.bad { color: var(--accent2); }
+.turn-entry .turn-result.good { color: var(--accent); }
+.turn-entry .turn-result.gold { color: var(--gold); }
+.turn-entry .turn-result.neutral { color: var(--muted); }
+.turn-entry .turn-exec { 
+  margin-top: 4px; font-size: 0.78rem; 
+  padding: 4px 8px; background: rgba(255,107,107,0.1);
+  border-radius: 6px; color: var(--accent2);
+}
+
+.dice-row { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+.dice {
+  width: 40px; height: 40px; border-radius: 8px;
+  background: var(--bg3); border: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+}
+.dice.bust { background: rgba(255,107,107,0.2); border-color: var(--accent2); }
+
+footer {
+  padding: 30px 20px; text-align: center;
+  color: var(--muted); font-size: 0.78rem; border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 600px) {
+  .hero h1 { font-size: 1.5rem; }
+  .card-grid, .compare-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-content">
+    <h1>惩罚飞行棋 · 构思方案</h1>
+    <p class="sub">走到哪罚到哪 · 终点命运未知 · 可能是惩罚也可能是奖励</p>
+    <div class="tags">
+      <span class="tag">即时执行</span>
+      <span class="tag">命运转盘</span>
+      <span class="tag">出生惩罚悬念</span>
+      <span class="tag">赎罪值抵消</span>
+      <span class="tag">贝单人游玩</span>
+    </div>
+    <div class="version">v3 · 即时执行 + 命运终点</div>
+  </div>
+</div>
+
+<!-- 1. 核心改动 -->
+<section>
+  <div class="container">
+    <h2><span class="num">1</span> 核心改动：即时执行 + 命运终点</h2>
+    <p>v2的问题：惩罚攒到终点一起执行，过程中没有真实的"受罚感"。v3的核心改变：<strong>踩到惩罚格立即执行</strong>，惩罚日志记录已执行的惩罚，终点不再统一结算，而是转动<mark>命运转盘</mark>——结局可能是最重的惩罚，也可能是温柔的奖励。</p>
+
+    <div class="compare-grid">
+      <div class="compare-card old">
+        <h4 style="color: var(--muted);">v2（累积制）</h4>
+        <ul>
+          <li>踩惩罚格 → 惩罚加入"待执行清单"</li>
+          <li>全程攒着，只看数字增长</li>
+          <li>终点统一执行全部累积惩罚</li>
+          <li>终点结局固定：只有惩罚</li>
+          <li>过程像在做加法题</li>
+        </ul>
+      </div>
+      <div class="compare-card new">
+        <h4 style="color: var(--accent);">v3（即时执行+命运）</h4>
+        <ul>
+          <li>踩惩罚格 → <strong>立即生成并执行</strong></li>
+          <li>每一步都有真实受罚感</li>
+          <li>惩罚日志记录已执行的（历史）</li>
+          <li>终点转命运转盘：<strong>5种结局</strong></li>
+          <li>可能是惩罚、可能是赦免、甚至奖励</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout gold">
+      <p><strong>核心体验变化：</strong>v2是"攒着恐惧到终点爆发"；v3是"每一步都在受罚，但终点是<mark>薛定谔的结局</mark>——不知道是解脱还是更重的惩罚"。研究发现，<strong>不确定性本身就能激活多巴胺系统</strong>，即使最终结果可能是惩罚，未知也比确定的痛苦更有张力。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 核心循环 -->
+<section>
+  <div class="container">
+    <h2><span class="num">2</span> 核心游戏循环</h2>
+
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">开局：生成出生惩罚（秘密）</div>
+          <div class="step-desc">游戏开始时，秘密生成一条"出生惩罚"存入锁中。贝全程能看到一个🔒图标，知道终点有条惩罚等着，但<strong>不知道是什么</strong>。只有命运转盘抽到"宿命之罚"时才揭晓。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Push-Your-Luck 掷骰移动</div>
+          <div class="step-desc">掷骰移动，选择"收手"或"继续掷"。继续掷可能多走多触发，但掷出1爆骰——立即生成并执行1条额外惩罚。这是单人飞行棋不无聊的关键。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num danger">3</div>
+        <div class="step-content">
+          <div class="step-title">落格触发 → 即时执行</div>
+          <div class="step-desc">踩到惩罚格 → 立即调用生成器 → 生成完整惩罚 → <strong>当场执行</strong> → 记入惩罚日志。踩到减免格 → 获得赎罪值。踩到风险格 → 小游戏，输了当场执行惩罚。每一步都有即时反馈。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num warn">4</div>
+        <div class="step-content">
+          <div class="step-title">层末Boss + 岔路选择</div>
+          <div class="step-desc">每层末尾Boss挑战。成功获得大量赎罪值，失败当场执行一条重度惩罚。岔路口可看到两条路的格子类型图标，策略选择路线。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num gold">5</div>
+        <div class="step-content">
+          <div class="step-title">终点：转动命运转盘</div>
+          <div class="step-desc">到达终点，展示命运转盘。5种结局扇区大小由旅途中的赎罪值决定。贝按"转动命运"按钮，转盘减速停止——揭晓最终命运。可能是终极惩罚、清算总和、出生惩罚、无罪释放、或温柔奖赏。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p><strong>一局的可能走向：</strong>贝旅途中踩了4个惩罚格，当场执行了4条惩罚（共58下）。途中也获得了一些赎罪值。到终点转命运转盘——转盘上"无罪释放"的扇区不小，但最后指针停在了"温柔奖赏"！按摩、拥抱、主的夸奖。旅途中的痛苦，在这一刻被温柔包裹。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Push-Your-Luck移动 -->
+<section>
+  <div class="container">
+    <h2><span class="num">3</span> Push-Your-Luck 移动机制</h2>
+    <p>单人飞行棋最大的问题：没有对手，纯掷骰太无聊。解决方案是把"移动"本身变成见好就收的决策点。</p>
+
+    <div class="card">
+      <ol>
+        <li><strong>首次掷骰（免费）：</strong>掷1颗骰子（1-6），移动对应格数，触发落点格子效果</li>
+        <li><strong>选择：</strong>"<mark>收手</mark>"或"<mark>继续掷</mark>"</li>
+        <li><strong>收手：</strong>本回合结束</li>
+        <li><strong>继续掷：</strong>再掷骰移动触发，然后再选</li>
+        <li><strong>爆骰：</strong>继续掷时掷出1 → 立即生成并执行1条惩罚（轻度），本回合强制结束</li>
+      </ol>
+    </div>
+
+    <div class="dice-row">
+      <div class="dice">🎲 4</div>
+      <span style="color:var(--muted);align-self:center;">→</span>
+      <div class="dice">🎲 3</div>
+      <span style="color:var(--muted);align-self:center;">→</span>
+      <div class="dice">🎲 5</div>
+      <span style="color:var(--muted);align-self:center;">→</span>
+      <div class="dice bust">🎲 1</div>
+      <span style="color:var(--accent2);align-self:center;font-size:0.82rem;">爆骰！当场执行！</span>
+    </div>
+
+    <div class="card-grid">
+      <div class="mini-card">
+        <div class="icon">😰</div>
+        <h4>损失厌恶</h4>
+        <p>已安全走了几格，再掷可能爆骰当场受罚。越走越怕，但前面可能有赎罪格……</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">⚡</div>
+        <h4>即时痛感</h4>
+        <p>v3中爆骰不是"加一条到清单"，而是<strong>当场执行</strong>。痛感即时，恐惧更真实。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🛡️</div>
+        <h4>保险道具</h4>
+        <p>商店可买保险——下次爆骰不执行惩罚。有保险时贝会更贪心。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🎯</div>
+        <h4>要素随机性</h4>
+        <p>研究表明，玩家有选择通道的随机性（要素随机性）比纯结果随机性更容易接受。Push-Your-Luck正是要素随机性。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 棋盘系统 -->
+<section>
+  <div class="container">
+    <h2><span class="num">4</span> 棋盘系统：分支路径</h2>
+    <p>每局随机生成2层棋盘，每层7-8格，中间有岔路口。终点格是金色的命运转盘。</p>
+
+    <div class="map-preview">
+      <div style="text-align:center; margin-bottom:8px; color:var(--muted); font-size:0.78rem;">棋盘示意（每局随机生成）</div>
+      <div style="color:var(--accent);font-size:0.78rem;text-align:center;margin-bottom:4px;">第1层</div>
+      <div class="map-row"><div class="map-node start">🚀</div></div>
+      <div class="map-row"><span class="map-arrow">↓</span></div>
+      <div class="map-row"><div class="map-node punish">🔨</div></div>
+      <div class="map-row"><span class="map-arrow">↙ ↘</span></div>
+      <div class="map-row"><div class="map-node bonus">💝</div><div class="map-node risk">⚡</div></div>
+      <div class="map-row"><span class="map-arrow">↘ ↙</span></div>
+      <div class="map-row"><div class="map-node rest">😌</div><div class="map-node punish">🔨</div></div>
+      <div class="map-row"><span class="map-arrow">↙ ↘</span></div>
+      <div class="map-row"><div class="map-node shop">🛒</div><div class="map-node unknown">❓</div></div>
+      <div class="map-row"><span class="map-arrow">↘ ↙</span></div>
+      <div class="map-row"><div class="map-node boss">👑</div></div>
+      <div style="color:var(--accent);font-size:0.78rem;text-align:center;margin:8px 0 4px;">第2层（更危险）</div>
+      <div class="map-row"><span class="map-arrow">↓</span></div>
+      <div class="map-row"><div class="map-node punish">🔨</div></div>
+      <div class="map-row"><span class="map-arrow">↙ ↘</span></div>
+      <div class="map-row"><div class="map-node risk">⚡</div><div class="map-node punish">🔨</div></div>
+      <div class="map-row"><span class="map-arrow">↘ ↙</span></div>
+      <div class="map-row"><div class="map-node bonus">💝</div><div class="map-node rest">😌</div></div>
+      <div class="map-row"><span class="map-arrow">↙ ↘</span></div>
+      <div class="map-row"><div class="map-node punish">🔨</div><div class="map-node shop">🛒</div></div>
+      <div class="map-row"><span class="map-arrow">↘ ↙</span></div>
+      <div class="map-row"><div class="map-node boss">👑</div></div>
+      <div class="map-row"><span class="map-arrow">↓</span></div>
+      <div class="map-row"><div class="map-node end">🎯</div></div>
+      <div class="map-legend">
+        <div class="map-legend-item"><div class="dot" style="background:rgba(255,107,107,0.3);border:1px solid var(--accent2);"></div>惩罚格</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(254,202,87,0.3);border:1px solid var(--accent3);"></div>风险格</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(78,205,196,0.3);border:1px solid var(--accent);"></div>赎罪格</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(84,160,255,0.3);border:1px solid var(--accent4);"></div>商店格</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(136,136,170,0.3);border:1px solid var(--muted);"></div>休息格</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(165,94,234,0.3);border:1px solid var(--accent5);"></div>未知/Boss</div>
+        <div class="map-legend-item"><div class="dot" style="background:rgba(255,215,0,0.3);border:1px solid var(--gold);"></div>命运终点</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 格子类型 -->
+<section>
+  <div class="container">
+    <h2><span class="num">5</span> 格子类型详解</h2>
+    <p>v3的核心改变：惩罚格<strong>即时执行</strong>而非累积。赎罪格不再减免"待执行"惩罚（因为已经执行了），改为获得<mark>赎罪值</mark>——影响命运转盘的概率。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>格子</th><th>图标</th><th>占比</th><th>触发效果</th><th>执行方式</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="node-badge node-punish">惩罚格</span></td>
+            <td>🔨</td>
+            <td><strong>30%</strong></td>
+            <td>立即生成1条惩罚（强度随机），<strong>当场执行</strong>，记入惩罚日志</td>
+            <td style="color:var(--accent2);">即时执行</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-risk">风险格</span></td>
+            <td>⚡</td>
+            <td>20%</td>
+            <td>触发小游戏。赢了+3~5赎罪值，输了当场执行1条惩罚</td>
+            <td style="color:var(--accent3);">看结果</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-bonus">赎罪格</span></td>
+            <td>💝</td>
+            <td>15%</td>
+            <td>获得3赎罪值 + 下一次惩罚降一级（临时护盾）</td>
+            <td style="color:var(--accent);">获得资源</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-shop">商店格</span></td>
+            <td>🛒</td>
+            <td>10%</td>
+            <td>用赎罪值购买道具：保险、窥视镜、护盾等</td>
+            <td style="color:var(--accent);">策略消费</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-rest">休息格</span></td>
+            <td>😌</td>
+            <td>15%</td>
+            <td>安全通过，+2赎罪值。喘息节奏</td>
+            <td style="color:var(--accent);">安全</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-unknown">未知格</span></td>
+            <td>❓</td>
+            <td>5%</td>
+            <td>随机变为以上任意一种。踩上去才知道</td>
+            <td style="color:var(--accent5);">未知</td>
+          </tr>
+          <tr>
+            <td><span class="node-badge node-boss">Boss格</span></td>
+            <td>👑</td>
+            <td>5%</td>
+            <td>层末转轮。成功+8赎罪值，失败当场执行重度惩罚</td>
+            <td style="color:var(--accent2);">看结果</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <p><strong>设计要点：</strong>惩罚格30% + 风险格20% = 50%的格子涉及即时惩罚。一局15-20格走完，预期<strong>当场执行4-6条惩罚</strong>。但每踩到赎罪格/休息格，赎罪值累积，命运转盘上好结局的概率在增加——<mark>痛苦和希望在同时累积</mark>。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. 惩罚即时执行系统 -->
+<section>
+  <div class="container">
+    <h2><span class="num">6</span> 惩罚即时执行系统</h2>
+    <p>踩到惩罚格时，惩罚<strong>立即生成并执行</strong>。界面显示"正在执行"状态，执行完毕后记入惩罚日志。日志是历史记录，不是待办清单。</p>
+
+    <h3>即时执行流程</h3>
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="step-num danger">A</div>
+        <div class="step-content">
+          <div class="step-title">踩到惩罚格</div>
+          <div class="step-desc">落子在惩罚格上，屏幕震动，红色边框闪烁。显示"⚠️ 触发惩罚"。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num danger">B</div>
+        <div class="step-content">
+          <div class="step-title">调用生成器</div>
+          <div class="step-desc">调用 generatePunishment(intensity)。强度随机：轻度50%、中度30%、重度15%、地狱5%。赎罪格的护盾效果此时生效（降一级）。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num danger">C</div>
+        <div class="step-content">
+          <div class="step-title">展示惩罚卡 + 执行</div>
+          <div class="step-desc">弹出惩罚卡（工具×部位×姿势×次数），带动画。显示"正在执行…"状态。贝当场接受惩罚。主在一旁执行。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">D</div>
+        <div class="step-content">
+          <div class="step-title">记入惩罚日志</div>
+          <div class="step-desc">执行完毕，惩罚卡移入侧边的"惩罚日志"（半透明，表示已执行）。日志记录工具/部位/姿势/次数/强度。贝继续掷骰前进。</div>
+        </div>
+      </div>
+    </div>
+
+    <h3>惩罚日志（界面侧边）</h3>
+    <div class="punish-log">
+      <div style="color:var(--muted);font-size:0.78rem;margin-bottom:8px;">惩罚日志 · 已执行</div>
+      <div class="log-item">
+        <div class="log-num">1</div>
+        <div class="log-text">手掌 × 屁股 · 站立</div>
+        <div class="log-count">12下</div>
+        <div class="log-status">✓ 已执行</div>
+      </div>
+      <div class="log-item">
+        <div class="log-num">2</div>
+        <div class="log-text">尺子 × 大腿 · 跪趴</div>
+        <div class="log-count">15下</div>
+        <div class="log-status">✓ 已执行</div>
+      </div>
+      <div class="log-item">
+        <div class="log-num">3</div>
+        <div class="log-text">藤条 × 屁股 · 弯腰</div>
+        <div class="log-count">8下</div>
+        <div class="log-status">✓ 已执行</div>
+      </div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;font-size:0.82rem;">
+        <span style="color:var(--muted);">已执行 3 条</span>
+        <span style="color:var(--accent3);">累计 35 下</span>
+      </div>
+    </div>
+    <p style="font-size:0.82rem;color:var(--muted);text-align:center;">日志是半透明的——表示这些已经发生了，不可更改。这是贝"走过的路"。</p>
+
+    <div class="callout warn">
+      <p><strong>即时执行的心理效果：</strong>每一步的惩罚是"现在就要做"的，不是"攒着以后做"。痛感即时、真实、不可撤回。贝每踩一个格子都心跳加速——<mark>不是在攒数字，是在真实经历</mark>。研究发现，即时反馈比延迟反馈更能强化行为（心流理论）。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. 出生惩罚 -->
+<section>
+  <div class="container">
+    <h2><span class="num">7</span> 出生惩罚：全程悬念</h2>
+    <p>游戏开始时，秘密生成一条"出生惩罚"锁起来。贝全程能看到锁的图标，知道终点有条惩罚等着——但<strong>不知道是什么</strong>。</p>
+
+    <div class="birth-punish">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-body">
+        <div class="lock-title">宿命之罚 · 未知</div>
+        <div class="lock-desc">开局已生成，密封在此。只有命运转盘抽到"宿命之罚"时才揭晓。</div>
+      </div>
+    </div>
+
+    <h3>出生惩罚的生成规则</h3>
+    <div class="card">
+      <ul>
+        <li><strong>强度分布：</strong>轻度30%、中度40%、重度25%、地狱5%</li>
+        <li><strong>生成时机：</strong>游戏开始时立即生成，存入gameState.birthPunishment</li>
+        <li><strong>全程可见：</strong>界面顶部显示🔒图标和"宿命之罚（未知）"文字</li>
+        <li><strong>揭晓时机：</strong>仅当命运转盘抽到"宿命之罚"结局时揭晓并执行</li>
+        <li><strong>不揭晓的情况：</strong>如果命运转盘抽到其他结局，出生惩罚永远不会被知道是什么——<mark>永远是个谜</mark></li>
+      </ul>
+    </div>
+
+    <div class="callout">
+      <p><strong>悬念设计：</strong>贝全程带着这个锁走路。每次受罚时都会想："终点那条锁着的，会不会比这个更重？"这个未知的存在本身就是持续的心理压力。而当命运转盘转动时，"宿命之罚"的扇区在转盘上——<mark>指针可能指向它，也可能不指向它</mark>。这种薛定谔的状态制造了终点的最大张力。</p>
+    </div>
+
+    <div class="callout warn">
+      <p><strong>不揭晓也是一种体验：</strong>如果最终抽到了"无罪释放"或"温柔奖赏"，那条出生惩罚永远是个谜。贝会想："那条锁着的到底是什么？幸好没抽到……"这种后怕感增加了重玩欲望——"下次我想知道里面是什么"。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8. 赎罪值系统 -->
+<section>
+  <div class="container">
+    <h2><span class="num">8</span> 赎罪值系统</h2>
+    <p>旅途中的好行为累积"赎罪值"。赎罪值的<strong>核心用途是影响命运转盘的概率</strong>——赎罪值越高，好结局的扇区越大。次要用途是在某些结局中抵消惩罚。</p>
+
+    <h3>赎罪值来源</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>来源</th><th>赎罪值</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>休息格</td><td>+2</td><td>安全通过即获得</td></tr>
+          <tr><td>赎罪格</td><td>+3</td><td>同时获得护盾（下次惩罚降一级）</td></tr>
+          <tr><td>风险格·猜对</td><td>+3~5</td><td>连胜翻倍</td></tr>
+          <tr><td>风险格·轮盘安全</td><td>+3</td><td>每安全扣一次+3，递增</td></tr>
+          <tr><td>Boss通关</td><td>+8</td><td>大量赎罪值</td></tr>
+          <tr><td>连续3步未踩惩罚格</td><td>+1</td><td>隐性奖励，鼓励"安全走法"</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>赎罪值用途</h3>
+    <div class="card-grid">
+      <div class="mini-card">
+        <h4>① 影响命运转盘</h4>
+        <p><strong>主要用途。</strong>每10赎罪值 → 温柔奖赏+3%、无罪释放+2%、终极审判-3%、清算之时-2%。直接影响终点命运。</p>
+      </div>
+      <div class="mini-card">
+        <h4>② 清算之时抵消</h4>
+        <p>如果抽到"清算之时"结局，赎罪值可减免总次数：每5点减5下。防止旅途中受罚多的贝被清算压垮。</p>
+      </div>
+      <div class="mini-card">
+        <h4>③ 终极审判降级</h4>
+        <p>如果抽到"终极审判"结局，可花10赎罪值将地狱级降为重度。最后的保命手段。</p>
+      </div>
+      <div class="mini-card">
+        <h4>④ 商店消费</h4>
+        <p>在商店格用赎罪值购买道具：保险(4点)、窥视镜(2点)、护盾(3点)等。</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p><strong>设计意图：</strong>赎罪值让贝有<mark>真实的动机做好每一步</mark>——每踩到赎罪格、每赢一次小游戏，都在增加终点的希望。但赎罪值不能完全消除坏结局的可能——即使赎罪值很高，命运转盘上"终极审判"的扇区仍然存在。希望增大了，但不确定性保留着。</p>
+    </div>
+
+    <h3>赎罪值进度条（界面示意）</h3>
+    <div style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:14px;margin:12px 0;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:0.82rem;">
+        <span style="color:var(--muted);">赎罪值</span>
+        <span style="color:var(--accent);font-weight:700;">18 / 50</span>
+      </div>
+      <div class="atonement-bar">
+        <div class="atonement-fill" style="width: 36%;">18</div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;">
+        当前加成：温柔奖赏+5.4% · 无罪释放+3.6% · 终极审判-5.4% · 清算之时-3.6%
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. 终点命运系统 -->
+<section>
+  <div class="container">
+    <h2><span class="num">9</span> 终点命运转盘</h2>
+    <p>到达终点后，展示命运转盘。5种结局各占一个扇区，扇区大小由赎罪值决定。贝手动按"转动命运"按钮（控制幻觉），转盘减速——<strong>揭晓最终命运</strong>。</p>
+
+    <h3>5种终点结局</h3>
+
+    <div class="fate-ending judgment">
+      <div class="ending-icon">⚡</div>
+      <div class="ending-body">
+        <div class="ending-name" style="color:var(--danger);">终极审判</div>
+        <div class="ending-desc">生成一条地狱级惩罚（最重的），单独执行。这是最恐惧的结局——旅途结束了，但最重的惩罚才刚刚到来。强度固定地狱级，次数取配置中的最大值范围。</div>
+      </div>
+      <div class="ending-prob" style="background:rgba(255,71,87,0.2);color:var(--danger);">基础20%</div>
+    </div>
+
+    <div class="fate-ending reckoning">
+      <div class="ending-icon">📊</div>
+      <div class="ending-body">
+        <div class="ending-name" style="color:var(--accent2);">清算之时</div>
+        <div class="ending-desc">将旅途中所有已执行惩罚的次数<strong>加总</strong>，合并成一条超级惩罚（工具和部位随机选）。比如旅途中执行了12+15+8+10=45下，终点就是"用藤条打屁股45下"。可用赎罪值抵消（每5点减5下）。</div>
+      </div>
+      <div class="ending-prob" style="background:rgba(255,107,107,0.2);color:var(--accent2);">基础20%</div>
+    </div>
+
+    <div class="fate-ending destiny">
+      <div class="ending-icon">🔒</div>
+      <div class="ending-body">
+        <div class="ending-name" style="color:var(--accent5);">宿命之罚</div>
+        <div class="ending-desc">开局秘密生成的"出生惩罚"揭晓并执行。贝全程不知道是什么——此刻终于揭晓。可能是轻度的"手掌打屁股10下"，也可能是地狱级的"教鞭打屁股80下"。<strong>赌的是开局的手气</strong>。</div>
+      </div>
+      <div class="ending-prob" style="background:rgba(165,94,234,0.2);color:var(--accent5);">基础20%</div>
+    </div>
+
+    <div class="fate-ending absolution">
+      <div class="ending-icon">🕊️</div>
+      <div class="ending-body">
+        <div class="ending-name" style="color:var(--accent);">无罪释放</div>
+        <div class="ending-desc">旅途中的受罚已经够了，终点不再追加任何惩罚。贝可以松一口气——结束了，真的结束了。出生惩罚的锁永远不会被打开，成为一个永远的谜。赎罪值越高，这个扇区越大。</div>
+      </div>
+      <div class="ending-prob" style="background:rgba(78,205,196,0.2);color:var(--accent);">基础20%</div>
+    </div>
+
+    <div class="fate-ending reward">
+      <div class="ending-icon">💆</div>
+      <div class="ending-body">
+        <div class="ending-name" style="color:var(--gold);">温柔奖赏</div>
+        <div class="ending-desc">终点不是惩罚而是<strong>奖励</strong>！从奖赏池中随机抽取：按摩（缓解旅途疼痛）、温暖拥抱、主的夸奖、休息时间、下次游戏选择工具权等。旅途中的痛苦在这一刻被温柔包裹。概率最低但最令人期待。</div>
+      </div>
+      <div class="ending-prob" style="background:rgba(255,215,0,0.2);color:var(--gold);">基础20%</div>
+    </div>
+
+    <h3>命运转盘概率调整</h3>
+    <p>5种结局基础概率各20%。旅途中获得的<strong>赎罪值</strong>和<strong>表现</strong>会调整扇区大小：</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>因素</th><th>终极审判</th><th>清算之时</th><th>宿命之罚</th><th>无罪释放</th><th>温柔奖赏</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>基础概率</td>
+            <td>20%</td><td>20%</td><td>20%</td><td>20%</td><td>20%</td>
+          </tr>
+          <tr>
+            <td>每10赎罪值</td>
+            <td style="color:var(--accent);">-3%</td>
+            <td style="color:var(--accent);">-2%</td>
+            <td>不变</td>
+            <td style="color:var(--accent3);">+2%</td>
+            <td style="color:var(--gold);">+3%</td>
+          </tr>
+          <tr>
+            <td>Boss通关成功</td>
+            <td style="color:var(--accent);">-2%</td>
+            <td>不变</td>
+            <td>不变</td>
+            <td style="color:var(--accent3);">+3%</td>
+            <td style="color:var(--gold);">+1%</td>
+          </tr>
+          <tr>
+            <td>Boss失败</td>
+            <td style="color:var(--danger);">+5%</td>
+            <td style="color:var(--accent2);">+2%</td>
+            <td>不变</td>
+            <td style="color:var(--accent);">-3%</td>
+            <td style="color:var(--accent);">-4%</td>
+          </tr>
+          <tr>
+            <td>每执行3条惩罚</td>
+            <td>不变</td>
+            <td style="color:var(--accent2);">+2%</td>
+            <td>不变</td>
+            <td style="color:var(--accent3);">+1%</td>
+            <td>不变</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout gold">
+      <p><strong>概率设计的哲学：</strong>研究表明，<mark>变比率奖励最难消退</mark>——贝永远不知道这次命运转盘会停在哪里。即使赎罪值很高（好结局概率大），"终极审判"的扇区仍然存在。即使赎罪值很低，"温柔奖赏"也有一线希望。这种<strong>永远不可能完全确定</strong>的设计，是最强的重玩驱动力。</p>
+    </div>
+
+    <div class="callout warn">
+      <p><strong>动态难度调整（隐性怜悯）：</strong>如果旅途中连续3次踩到惩罚格，下一次踩到惩罚格时隐藏提升10%的强度降低概率。这种怜悯是<mark>隐藏的</mark>——研究表明，一旦玩家知道存在怜悯机制，就会主动利用而非自然享受。所以绝不告知贝。</p>
+    </div>
+
+    <h3>温柔奖赏池</h3>
+    <p>如果命运转盘抽到"温柔奖赏"，从以下奖赏中随机抽取一个：</p>
+    <div class="card-grid">
+      <div class="mini-card">
+        <div class="icon">💆</div>
+        <h4>舒缓按摩</h4>
+        <p>主为贝按摩刚才受罚的部位，缓解疼痛。温柔的触感取代了刚才的痛感。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🤗</div>
+        <h4>温暖拥抱</h4>
+        <p>主给贝一个长拥抱，轻声安慰。旅途结束了，你做得很好。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🌟</div>
+        <h4>主的夸奖</h4>
+        <p>主真诚地夸奖贝的勇气和坚持。口头表扬+肯定，对Sub来说是最珍贵的奖励。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">😴</div>
+        <h4>休息时间</h4>
+        <p>一段时间内免除一切。贝可以躺下休息，主在一旁陪伴。纯粹的安宁。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🎮</div>
+        <h4>选择权</h4>
+        <p>下次游戏时，贝可以选择1次惩罚的工具和部位。罕见的控制权。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🍫</div>
+        <h4>小礼物</h4>
+        <p>主给贝一个小零食/一杯热饮/一首歌。生活中的小确幸。</p>
+      </div>
+    </div>
+    <p>奖赏池可在配置中自定义——主可以添加专属的奖励内容，让"温柔奖赏"更有个人意义。</p>
+  </div>
+</section>
+
+<!-- 10. 小游戏 -->
+<section>
+  <div class="container">
+    <h2><span class="num">10</span> 小游戏机制</h2>
+    <p>风险格和Boss格触发的小游戏。赢了获得赎罪值，输了当场执行惩罚。</p>
+
+    <h3>10.1 俄罗斯轮盘（风险格）</h3>
+    <div class="card">
+      <ol>
+        <li>6个弹槽，1个"惩罚弹"</li>
+        <li>贝选择"扣扳机"或"放弃"</li>
+        <li>安全 → +3赎罪值，下一轮+1（递增）</li>
+        <li>触发惩罚弹 → <strong>当场执行</strong>1条中度惩罚</li>
+        <li>放弃 → 带赎罪值安全离开</li>
+        <li>连续安全3次后可选"加倍"——赢了+6赎罪值，输了当场执行2条惩罚</li>
+      </ol>
+    </div>
+
+    <h3>10.2 猜大小（风险格）</h3>
+    <div class="card">
+      <ol>
+        <li>掷骰，贝猜"大(4-6)"或"小(1-3)"</li>
+        <li>猜对 → +2赎罪值，连胜翻倍，可继续</li>
+        <li>猜错 → 当场执行1条轻度惩罚</li>
+        <li>随时可收手</li>
+        <li>连胜3次后可选"全押"——赢了+8赎罪值，输了当场执行1条中度惩罚</li>
+      </ol>
+    </div>
+
+    <h3>10.3 转轮结算（Boss格）</h3>
+    <div class="card">
+      <ol>
+        <li>3个转轮，贝逐个按停止键（控制幻觉）</li>
+        <li>转轮内容：赎罪值倍率 × 赎罪值倍率 × 特殊效果</li>
+        <li>两个倍率相同 → 倍率生效，获得对应赎罪值</li>
+        <li>三个全同 → <strong>大奖</strong>：+15赎罪值</li>
+        <li>全不同 → <strong>失败</strong>：当场执行1条重度惩罚</li>
+        <li>特殊效果轮：可能出"双倍赎罪值""护盾""窥视命运转盘"等</li>
+      </ol>
+      <p style="margin-top:8px;font-size:0.82rem;color:var(--muted);">转轮减速时设计<mark>近似错失</mark>——"大奖"图案频繁掠过停止位但不命中。40-45%的近似错失率最能刺激"再来一次"的欲望。</p>
+    </div>
+
+    <h3>10.4 商店道具</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>道具</th><th>价格</th><th>效果</th></tr></thead>
+        <tbody>
+          <tr><td>保险</td><td>4赎罪值</td><td>下次爆骰不执行惩罚（消耗后失效）</td></tr>
+          <tr><td>护盾</td><td>3赎罪值</td><td>下次踩惩罚格时，惩罚强度降一级</td></tr>
+          <tr><td>窥视镜</td><td>2赎罪值</td><td>查看岔路口两条路的格子具体内容</td></tr>
+          <tr><td>命运窥视</td><td>8赎罪值</td><td>窥视当前命运转盘各结局的精确概率</td></tr>
+          <tr><td>重掷券</td><td>3赎罪值</td><td>任何小游戏可重掷一次</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>"命运窥视"是最贵的道具——花8赎罪值看命运转盘的精确概率。但看了概率后，转盘还是随机的。这满足了贝的"想知道"心理，但不改变结果。<mark>控制幻觉</mark>。</p>
+  </div>
+</section>
+
+<!-- 11. 一局完整示例 -->
+<section>
+  <div class="container">
+    <h2><span class="num">11</span> 一局完整游戏示例</h2>
+    <p>贝"小鹿"的一局完整游戏——展示即时执行和命运终点的全过程：</p>
+
+    <div class="turn-log">
+      <div class="turn-entry">
+        <div class="turn-label">开局</div>
+        <div class="turn-detail">🔒 宿命之罚已生成并密封。小鹿不知道里面是什么。</div>
+        <div class="turn-result neutral">赎罪值：0 · 惩罚日志：空 · 🔒未知</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第1回合</div>
+        <div class="turn-detail">掷骰→4，落在【惩罚格】🔨。生成："手掌打屁股12下，站立"</div>
+        <div class="turn-exec">⚡ 当场执行！用手掌打屁股12下，站立姿势</div>
+        <div class="turn-result bad">惩罚日志：1条 / 12下。赎罪值：0</div>
+        <div class="turn-detail" style="margin-top:4px;">选择继续掷→3，落在【休息格】😌。+2赎罪值</div>
+        <div class="turn-result neutral">选择收手。日志：1条 / 12下。赎罪值：2</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第2回合</div>
+        <div class="turn-detail">掷骰→5，落在【风险格】⚡。猜大小：猜"大"→6 ✓ +2赎罪值</div>
+        <div class="turn-detail">继续猜→猜"大"→5 ✓ +4赎罪值（连胜翻倍）</div>
+        <div class="turn-detail">选择收手。赎罪值：8</div>
+        <div class="turn-result good">日志：1条 / 12下。赎罪值：8</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第3回合 · 岔路口</div>
+        <div class="turn-detail">掷骰→2，落在【惩罚格】🔨。生成："尺子打大腿15下，跪趴"</div>
+        <div class="turn-exec">⚡ 当场执行！用尺子打大腿15下，跪趴姿势</div>
+        <div class="turn-result bad">日志：2条 / 27下。赎罪值：8</div>
+        <div class="turn-detail" style="margin-top:4px;">选择继续掷→1。爆骰！💥</div>
+        <div class="turn-exec">⚡ 爆骰执行！手掌打屁股8下，站立（轻度）</div>
+        <div class="turn-result bad">日志：3条 / 35下。赎罪值：8。本回合强制结束。</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第4回合 · 岔路选择</div>
+        <div class="turn-detail">上路：赎罪格→商店格→Boss | 下路：风险格→惩罚格→Boss</div>
+        <div class="turn-result neutral">小鹿选上路（已有3条惩罚，想攒赎罪值影响命运转盘）</div>
+        <div class="turn-detail" style="margin-top:4px;">掷骰→3，落在【赎罪格】💝。+3赎罪值，获得护盾</div>
+        <div class="turn-result good">赎罪值：11 · 护盾已激活</div>
+        <div class="turn-detail" style="margin-top:4px;">继续掷→2，落在【商店格】🛒。花8赎罪值买"命运窥视"</div>
+        <div class="turn-result neutral">窥视命运转盘：终极审判13% · 清算16% · 宿命20% · 释放23% · 奖赏18%</div>
+        <div class="turn-detail" style="margin-top:4px;">小鹿看到"释放"概率最高，安心了。选择收手。赎罪值：3</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第5回合 · 第1层Boss 👑</div>
+        <div class="turn-detail">转轮结算：2倍 × 2倍 × "双倍" → 两倍率相同(2倍)！生效，且有双倍效果</div>
+        <div class="turn-result good">+8×2×2 = +16赎罪值！赎罪值：19</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第6~9回合 · 第2层（更危险）</div>
+        <div class="turn-detail">踩了2个惩罚格（当场执行2条）、1个风险格（猜对+3）、1个赎罪格（+3）、1个休息格（+2）</div>
+        <div class="turn-exec">⚡ 执行：藤条打屁股8下，弯腰</div>
+        <div class="turn-exec">⚡ 执行：戒尺打手心10下，站立（护盾生效：重度→中度）</div>
+        <div class="turn-result bad">进入第2层Boss前：日志5条 / 53下。赎罪值：27</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label">第10回合 · 第2层Boss 👑</div>
+        <div class="turn-detail">转轮结算：1倍 × 3倍 × "无" → 全不同！失败！</div>
+        <div class="turn-exec">⚡ Boss失败执行！教鞭打屁股20下，弯腰（重度）</div>
+        <div class="turn-result bad">日志：6条 / 73下。赎罪值：27（Boss失败-4赎罪值惩罚）→ 23</div>
+      </div>
+
+      <div class="turn-entry">
+        <div class="turn-label gold">终点 · 命运转盘 🎯</div>
+        <div class="turn-detail">最终概率（赎罪值23 + Boss失败）：</div>
+        <div style="margin:6px 0;font-size:0.82rem;color:var(--ink);">
+          终极审判 22% · 清算 20% · 宿命之罚 20% · 无罪释放 21% · 温柔奖赏 17%
+        </div>
+        <div class="turn-detail">小鹿按"转动命运"按钮……转盘飞速旋转……减速……减速……</div>
+        <div class="turn-result gold">🎯 指针停在了——温柔奖赏！！！</div>
+      </div>
+    </div>
+
+    <div style="background:linear-gradient(135deg,rgba(255,215,0,0.1),rgba(255,215,0,0.03));border:1px solid rgba(255,215,0,0.3);border-radius:var(--radius);padding:20px;margin:12px 0;text-align:center;">
+      <div style="font-size:2rem;margin-bottom:8px;">💆</div>
+      <div style="color:var(--gold);font-weight:700;font-size:1.1rem;margin-bottom:6px;">温柔奖赏 · 舒缓按摩</div>
+      <div style="color:var(--ink);font-size:0.88rem;">主为小鹿按摩刚才受罚的部位，缓解疼痛。旅途中的6条惩罚、73下的痛感，在这一刻被温柔包裹。🔒宿命之罚永远不会被揭晓——那个谜，留在了锁里。</div>
+    </div>
+
+    <div class="callout gold">
+      <p><strong>回顾这局：</strong>小鹿全程当场执行了6条惩罚共73下，过程中有痛有泪。但她也积极攒赎罪值（23点），虽然第2层Boss翻车了，命运转盘上"温柔奖赏"仍有17%的概率——然后她中了。这种<mark>"经历了痛苦后意外获得温柔"</mark>的体验，比任何确定性的结局都更令人动容。而那个没被揭晓的出生惩罚，会成为她下次想再玩的理由——"下次我想知道锁里是什么"。</p>
+    </div>
+
+    <div class="callout danger">
+      <p><strong>另一局的可能：</strong>同样的旅途，如果转盘停在了"清算之时"——73下合并成一条"用藤条打屁股73下"（赎罪值抵消后63下）。或者停在了"终极审判"——额外一条地狱级惩罚。终点的不确定性让每一局都是独一无二的故事。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12. 难度递增 -->
+<section>
+  <div class="container">
+    <h2><span class="num">12</span> 两层难度递增</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>维度</th><th>第1层</th><th>第2层</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>格子数</td><td>7格</td><td>8格</td></tr>
+          <tr><td>惩罚格占比</td><td>25%</td><td><strong>35%</strong></td></tr>
+          <tr><td>风险格占比</td><td>15%</td><td><strong>25%</strong></td></tr>
+          <tr><td>赎罪格占比</td><td>20%</td><td>10%</td></tr>
+          <tr><td>休息格占比</td><td>20%</td><td>10%</td></tr>
+          <tr><td>惩罚强度倾向</td><td style="color:var(--accent);">轻度为主</td><td style="color:var(--accent2);">中重度为主</td></tr>
+          <tr><td>Boss失败惩罚</td><td>当场执行中度1条</td><td><strong>当场执行重度1条</strong></td></tr>
+          <tr><td>Boss成功奖励</td><td>+8赎罪值</td><td>+10赎罪值</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>第1层让贝熟悉机制、攒些赎罪值。第2层惩罚格更密、强度更重，赎罪格更少——贝面临"赎罪值不够、命运转盘好结局概率低"的压力。但第2层Boss成功给的赎罪值更多，是最后的翻盘机会。</p>
+  </div>
+</section>
+
+<!-- 13. 心理学设计 -->
+<section>
+  <div class="container">
+    <h2><span class="num">13</span> 心理学设计依据</h2>
+    <div class="card-grid">
+      <div class="mini-card">
+        <div class="icon">🎲</div>
+        <h4>变比率强化</h4>
+        <p>命运转盘的结局不可预测。变比率奖励比固定比率更强——贝不知道这次终点会得到什么，所以每次都想再玩一把。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🧠</div>
+        <h4>多巴胺预测误差</h4>
+        <p>结果好于预期（温柔奖赏）→多巴胺激增（狂喜）。结果差于预期（终极审判）→多巴胺下降（恐惧）。不确定性本身激活多巴胺系统。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">⚡</div>
+        <h4>即时反馈</h4>
+        <p>踩到惩罚格当场执行，痛感即时。心流理论证明，即时反馈比延迟反馈更能强化沉浸感——每一步都有情绪起伏。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🔒</div>
+        <h4>蔡格尼克效应</h4>
+        <p>未揭晓的出生惩罚是一个"未完成的任务"——人类对未完成的事情记忆更深。没抽到"宿命之罚"时，那个锁会成为下次再玩的驱动力。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🎯</div>
+        <h4>控制幻觉</h4>
+        <p>手动按"转动命运"按钮、手动选岔路、手动选小游戏策略——结果由RNG决定，但贝感觉自己在掌控。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">⚖️</div>
+        <h4>隐性怜悯</h4>
+        <p>连续3次踩惩罚格后，下一次隐藏提升10%的强度降低概率。绝不告知贝——研究表明隐藏的怜悯才有效。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">📈</div>
+        <h4>希望与恐惧并存</h4>
+        <p>赎罪值让好结局概率增加（希望），但坏结局永远不可能为0（恐惧）。两者同时累积，制造持续张力。</p>
+      </div>
+      <div class="mini-card">
+        <div class="icon">🎁</div>
+        <h4>反向奖赏</h4>
+        <p>对Sub来说，惩罚本身也是某种"奖赏"。即时执行的惩罚+可能的温柔奖赏，构成"痛并快乐着"的复合体验。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. 与惩罚生成器整合 -->
+<section>
+  <div class="container">
+    <h2><span class="num">14</span> 与惩罚生成器的整合</h2>
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="step-num">A</div>
+        <div class="step-content">
+          <div class="step-title">共享配置</div>
+          <div class="step-desc">工具、部位、姿势、特殊惩罚、数量范围——全部复用惩罚生成器的配置系统。新增"奖赏池"配置项，主可自定义温柔奖赏的内容。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">B</div>
+        <div class="step-content">
+          <div class="step-title">开局生成出生惩罚</div>
+          <div class="step-desc">游戏开始时调用 generatePunishment() 一次，生成"出生惩罚"密封存入 gameState.birthPunishment。强度随机但偏中度。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num danger">C</div>
+        <div class="step-content">
+          <div class="step-title">踩惩罚格时调用生成器</div>
+          <div class="step-desc">每次踩到惩罚格 → 调用 generatePunishment(intensity) → 生成完整惩罚 → <strong>当场执行</strong> → 记入惩罚日志。爆骰和Boss失败时也调用。</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num gold">D</div>
+        <div class="step-content">
+          <div class="step-title">终点命运转盘</div>
+          <div class="step-desc">到达终点 → 计算命运转盘各结局概率（基于赎罪值和表现）→ 贝转动转盘 → 揭晓结局 → 执行对应结局（终极审判/清算/宿命之罚/释放/奖赏）。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p><strong>配置新增：</strong>在惩罚生成器的配置中新增<code>rewards</code>数组——温柔奖赏池的内容。主可以自定义奖赏（如"按摩""拥抱""夸奖"等），让奖赏更有个人意义。默认提供6种奖赏。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 15. 技术架构 -->
+<section>
+  <div class="container">
+    <h2><span class="num">15</span> 技术架构</h2>
+
+    <h3>核心数据结构</h3>
+    <pre style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:14px;overflow-x:auto;font-size:0.82rem;line-height:1.5;"><code>gameState = {
+  phase: 'playing',            <span style="color:var(--muted);"># playing | fate | finished</span>
+  currentLayer: 0,
+  position: 3,
+  board: [...],
+
+  <span style="color:var(--accent5);">// 出生惩罚（开局生成，密封）</span>
+  birthPunishment: { tool:'藤条', bodyPart:'屁股',
+    position:'弯腰', count:30, intensity:'medium' },
+  birthRevealed: false,
+
+  <span style="color:var(--accent2);">// 惩罚日志（已执行的记录）</span>
+  punishmentLog: [
+    { id:1, tool:'手掌', bodyPart:'屁股',
+      position:'站立', count:12, intensity:'light',
+      executedAt: 'turn1' },
+    ...
+  ],
+
+  <span style="color:var(--accent);">// 赎罪值</span>
+  atonement: 23,
+
+  <span style="color:var(--accent3);">// 道具</span>
+  items: ['shield', 'insurance'],
+
+  <span style="color:var(--accent4);">// 命运转盘概率（到达终点时计算）</span>
+  fateProbabilities: {
+    judgment: 0.22,    <span style="color:var(--muted);"># 终极审判</span>
+    reckoning: 0.20,   <span style="color:var(--muted);"># 清算之时</span>
+    destiny: 0.20,     <span style="color:var(--muted);"># 宿命之罚</span>
+    absolution: 0.21,  <span style="color:var(--muted);"># 无罪释放</span>
+    reward: 0.17,      <span style="color:var(--muted);"># 温柔奖赏</span>
+  },
+
+  <span style="color:var(--gold);">// 最终结局</span>
+  fateResult: null,    <span style="color:var(--muted);"># 抽中后填入</span>
+}</code></pre>
+
+    <h3>文件结构</h3>
+    <pre style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:14px;overflow-x:auto;font-size:0.82rem;line-height:1.5;"><code>punishment-game/
+├── index.html
+├── css/style.css
+├── js/
+│   ├── app.js              <span style="color:var(--muted);"># 入口、路由</span>
+│   ├── random.js           <span style="color:var(--muted);"># 安全随机数（复用）</span>
+│   ├── punishment-gen.js   <span style="color:var(--muted);"># 惩罚生成器（复用）</span>
+│   ├── game-engine.js      <span style="color:var(--muted);"># 状态机、即时执行、惩罚日志</span>
+│   ├── board-generator.js  <span style="color:var(--muted);"># 棋盘+岔路生成</span>
+│   ├── movement.js         <span style="color:var(--muted);"># Push-Your-Luck掷骰</span>
+│   ├── minigames.js        <span style="color:var(--muted);"># 小游戏逻辑</span>
+│   ├── fate-system.js      <span style="color:var(--muted);"># 命运转盘+概率计算</span>
+│   ├── atonement.js        <span style="color:var(--muted);"># 赎罪值系统</span>
+│   ├── config.js           <span style="color:var(--muted);"># 配置+localStorage</span>
+│   └── ui.js               <span style="color:var(--muted);"># UI渲染+动画</span>
+└── README.md</code></pre>
+
+    <h3>新增模块</h3>
+    <div class="card-grid">
+      <div class="mini-card">
+        <h4>fate-system.js</h4>
+        <p>命运转盘核心：概率计算（基于赎罪值和表现）、转盘动画、结局执行逻辑。5种结局各自的执行函数。</p>
+      </div>
+      <div class="mini-card">
+        <h4>atonement.js</h4>
+        <p>赎罪值系统：来源记录、用途逻辑（影响概率/抵消清算/降级审判/商店消费）。</p>
+      </div>
+      <div class="mini-card">
+        <h4>game-engine.js</h4>
+        <p>状态机改为管理"即时执行"流程：踩格→生成→执行→记入日志。新增 birthPunishment 生命周期管理。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 16. 开发路线 -->
+<section>
+  <div class="container">
+    <h2><span class="num">16</span> 开发路线</h2>
+    <div class="phase-list">
+      <div class="phase-item">
+        <h4>Phase 1: 基础框架 + 棋盘 + 即时执行</h4>
+        <p>搭建骨架、复用配置模块。实现棋盘生成、格子类型、踩到惩罚格→生成→当场执行→记入日志。出生惩罚的开局生成和密封显示。产出：能走能踩能即时受罚的可玩骨架。</p>
+      </div>
+      <div class="phase-item">
+        <h4>Phase 2: Push-Your-Luck移动</h4>
+        <p>掷骰+继续/收手+爆骰当场执行。掷骰动画、爆骰特效、保险道具。单人飞行棋不无聊的核心。</p>
+      </div>
+      <div class="phase-item">
+        <h4>Phase 3: 赎罪值系统 + 小游戏</h4>
+        <p>赎罪值来源记录和进度条。风险格小游戏（轮盘/猜大小）、Boss转轮。赎罪格护盾机制。</p>
+      </div>
+      <div class="phase-item">
+        <h4>Phase 4: 命运转盘（核心高潮）</h4>
+        <p>概率计算引擎、转盘动画（减速+近似错失）、5种结局的执行逻辑、温柔奖赏池。这是游戏的情感高潮，动画和音效要打磨到位。</p>
+      </div>
+      <div class="phase-item">
+        <h4>Phase 5: 完善与平衡</h4>
+        <p>隐性怜悯(DDA)、商店道具、岔路窥视镜、历史记录。数值平衡：赎罪值经济、概率调整曲线、格子占比、惩罚强度分布。</p>
+      </div>
+    </div>
+    <div class="callout">
+      <p><strong>工期估算：</strong>约 9-13 天。Phase 1-2 是基础（3-4天），Phase 3 是丰富（2-3天），Phase 4 是核心高潮（2-3天），Phase 5 是打磨（2-3天）。建议先做Phase 1-2 产出MVP——能走能踩能即时受罚，终点先用简单的随机结局替代命运转盘。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 17. 三项目对比 -->
+<section>
+  <div class="container">
+    <h2><span class="num">17</span> 三个项目对比</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>维度</th><th>惩罚生成器</th><th>飞行棋（原版）</th><th>惩罚飞行棋v3</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>核心玩法</td><td>纯随机生成</td><td>多人棋盘+掷骰</td><td>单人掷骰+即时执行+命运终点</td></tr>
+          <tr><td>惩罚方式</td><td>1条/次</td><td>终点1条</td><td><strong>步步即时执行 + 终点命运</strong></td></tr>
+          <tr><td>终点结局</td><td>无</td><td>固定（惩罚）</td><td><strong>5种（含奖励）</strong></td></tr>
+          <tr><td>玩家</td><td>主贝通用</td><td>需多人</td><td>贝单人</td></tr>
+          <tr><td>即时反馈</td><td>★☆☆☆☆</td><td>★★★☆☆</td><td>★★★★★</td></tr>
+          <tr><td>不确定性</td><td>★☆☆☆☆</td><td>★★★☆☆</td><td>★★★★★</td></tr>
+          <tr><td>重玩性</td><td>★★☆☆☆</td><td>★★★☆☆</td><td>★★★★★</td></tr>
+          <tr><td>情感体验</td><td>工具感</td><td>游戏感</td><td><strong>故事感</strong></td></tr>
+          <tr><td>一局时长</td><td>即时</td><td>20-40分钟</td><td>8-12分钟</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout gold">
+      <p><strong>v3的终极体验：</strong>每局都是一个独特的故事——旅途中经历了什么惩罚、攒了多少赎罪值、命运转盘最终指向了哪里。可能是"经历了73下痛苦后获得按摩"的救赎故事，可能是"终点又追加80下"的悲剧故事，也可能是"无罪释放、锁永远没打开"的悬念故事。<mark>每局都是独一无二的</mark>。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>惩罚飞行棋构思方案 v3 · 即时执行 + 命运终点系统 | 2026-07-13</p>
+</footer>
+
+</body>
+</html>
