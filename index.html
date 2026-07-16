@@ -491,6 +491,7 @@ input { background: none; border: none; color: inherit; outline: none; }
     <div class="info-card">
       <h3>当前配置</h3>
       <div class="config-stats" id="configStats"></div>
+      <div id="quizStatus" style="margin-top:8px;font-size:0.75rem"></div>
     </div>
   </div>
 </div>
@@ -649,6 +650,8 @@ const DEFAULT_CONFIG = {
   atoneMultipliers: { light: 1, medium: 2, heavy: 3, hell: 5 }, // atonement = count × multiplier
   // Intensity tier probabilities (must sum to 1.0) — controls count range distribution
   intensityProbs: { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 },
+  // Quiz bank category: 'random' (all) | 'grammar' | 'vocabulary' | 'cloze'
+  quizCategory: 'random',
 };
 
 const CONFIG_STORAGE_KEY = 'punishment-game-config-v1';
@@ -677,6 +680,7 @@ function loadConfig() {
       if (!config.bossFailCap) config.bossFailCap = 0.90;
       if (!config.atoneMultipliers) config.atoneMultipliers = { light: 1, medium: 2, heavy: 3, hell: 5 };
       if (!config.intensityProbs) config.intensityProbs = { light: 0.50, medium: 0.30, heavy: 0.15, hell: 0.05 };
+      if (!config.quizCategory) config.quizCategory = 'random';
     } else {
       config = deepCopy(DEFAULT_CONFIG);
     }
@@ -1322,32 +1326,183 @@ function quitGuessGame() {
 
 /* ============================================================
  *  BOSS QUIZ - English multiple choice question
+ *  Loads questions from quiz-bank GitHub repo (forgame69/quiz-bank)
  *  Correct → reward, Wrong → spin wheel (punishment) + _bossWin=false
  * ============================================================ */
 
-// Placeholder question bank — will be replaced with real questions later
-const BOSS_QUESTIONS = [
-  { q: "What ___ your name?", options: ["is", "are", "am", "be"], answer: 0 },
-  { q: "She ___ to school every day.", options: ["go", "goes", "going", "gone"], answer: 1 },
-  { q: "I ___ a student.", options: ["is", "are", "am", "be"], answer: 2 },
-  { q: "He ___ breakfast at 7 am.", options: ["eat", "eats", "eating", "ate"], answer: 1 },
-  { q: "They ___ playing football now.", options: ["is", "am", "are", "be"], answer: 2 },
-  { q: "How ___ books do you have?", options: ["much", "many", "some", "any"], answer: 1 },
-  { q: "The cat is ___ the table.", options: ["in", "on", "at", "to"], answer: 1 },
-  { q: "I have ___ apple.", options: ["a", "an", "the", "some"], answer: 1 },
-  { q: "___ you like tea?", options: ["Do", "Does", "Are", "Is"], answer: 0 },
-  { q: "My birthday is ___ May.", options: ["in", "on", "at", "to"], answer: 0 },
+// Fallback questions used when quiz-bank is unavailable (offline / fetch error)
+const FALLBACK_QUESTIONS = [
+  { question: "What ___ your name?", options: ["is", "are", "am", "be"], answer: 0, explanation: "主语you/what搭配are，但what is your name是固定用法。", translation: "你叫什么名字？", category: "grammar" },
+  { question: "She ___ to school every day.", options: ["go", "goes", "going", "gone"], answer: 1, explanation: "主语she是第三人称单数，every day表示习惯，用一般现在时加s。", translation: "她每天步行上学。", category: "grammar" },
+  { question: "I ___ a student.", options: ["is", "are", "am", "be"], answer: 2, explanation: "主语I搭配am。", translation: "我是一名学生。", category: "grammar" },
+  { question: "He ___ breakfast at 7 am.", options: ["eat", "eats", "eating", "ate"], answer: 1, explanation: "第三人称单数，一般现在时加s。", translation: "他早上7点吃早餐。", category: "grammar" },
+  { question: "They ___ playing football now.", options: ["is", "am", "are", "be"], answer: 2, explanation: "主语they搭配are，now表示进行时。", translation: "他们现在正在踢足球。", category: "grammar" },
+  { question: "How ___ books do you have?", options: ["much", "many", "some", "any"], answer: 1, explanation: "books可数，用how many。", translation: "你有多少本书？", category: "grammar" },
+  { question: "The cat is ___ the table.", options: ["in", "on", "at", "to"], answer: 1, explanation: "on the table表示在桌面上。", translation: "猫在桌子上。", category: "grammar" },
+  { question: "I have ___ apple.", options: ["a", "an", "the", "some"], answer: 1, explanation: "apple以元音音素开头，用an。", translation: "我有一个苹果。", category: "grammar" },
+  { question: "___ you like tea?", options: ["Do", "Does", "Are", "Is"], answer: 0, explanation: "主语you用Do引导一般疑问句。", translation: "你喜欢茶吗？", category: "grammar" },
+  { question: "My birthday is ___ May.", options: ["in", "on", "at", "to"], answer: 0, explanation: "月份前用介词in。", translation: "我的生日在五月。", category: "grammar" },
 ];
+
+// Quiz-bank file mapping: category → file paths relative to repo root
+const QUIZ_BANK_FILES = {
+  grammar: [
+    'eng-vocational/banks/grammar/grammar-bank.json',
+    'eng-vocational/banks/grammar/grammar-bank-part2.json',
+  ],
+  vocabulary: [
+    'eng-vocational/banks/vocabulary/vocab-bank.json',
+    'eng-vocational/banks/vocabulary/vocab-bank-part2.json',
+  ],
+  cloze: [
+    'eng-vocational/banks/cloze/cloze-bank.json',
+    'eng-vocational/banks/cloze/cloze-bank-part2.json',
+  ],
+};
+
+const QUIZ_BANK_URLS = [
+  'https://cdn.jsdelivr.net/gh/forgame69/quiz-bank@main',
+  'https://raw.githubusercontent.com/forgame69/quiz-bank/main',
+];
+
+const QuizLoader = {
+  _cache: {},          // { grammar: [...], vocabulary: [...], cloze: [...] }
+  _status: 'idle',     // 'idle' | 'loading' | 'ready' | 'error'
+  _questionCount: 0,
+
+  get status() { return this._status; },
+  get questionCount() { return this._questionCount; },
+
+  async _fetchJson(path) {
+    for (const base of QUIZ_BANK_URLS) {
+      try {
+        const res = await fetch(`${base}/${path}`, { cache: 'force-cache' });
+        if (res.ok) return await res.json();
+      } catch(e) { /* try next URL */ }
+    }
+    return null;
+  },
+
+  // Flatten cloze questions: each sub-question becomes standalone with passage context
+  _flattenCloze(items) {
+    const flat = [];
+    for (const item of items) {
+      if (item.questions && Array.isArray(item.questions)) {
+        for (const sub of item.questions) {
+          flat.push({
+            ...sub,
+            id: `${item.id}_${sub.question.replace(/\W/g, '')}`,
+            category: 'cloze',
+            passage: item.passage || '',
+            topic: item.topic || '',
+            difficulty: item.difficulty || 'medium',
+            module: item.module,
+            unit: item.unit,
+          });
+        }
+      } else if (item.question) {
+        // Already flat format, just ensure category
+        flat.push({ ...item, category: item.category || 'cloze' });
+      }
+    }
+    return flat;
+  },
+
+  async loadCategory(category) {
+    if (this._cache[category]) return this._cache[category];
+    const files = QUIZ_BANK_FILES[category] || [];
+    const all = [];
+    for (const file of files) {
+      const data = await this._fetchJson(file);
+      if (data && Array.isArray(data)) {
+        if (category === 'cloze') {
+          all.push(...this._flattenCloze(data));
+        } else {
+          all.push(...data);
+        }
+      }
+    }
+    if (all.length > 0) this._cache[category] = all;
+    return all;
+  },
+
+  // Load all categories, return combined question array
+  async loadAll() {
+    const cats = Object.keys(QUIZ_BANK_FILES);
+    const results = await Promise.all(cats.map(c => this.loadCategory(c)));
+    const combined = [];
+    for (let i = 0; i < cats.length; i++) {
+      if (results[i] && results[i].length > 0) combined.push(...results[i]);
+    }
+    return combined;
+  },
+
+  // Preload questions based on config (called on page init)
+  async preload() {
+    if (this._status === 'loading' || this._status === 'ready') return;
+    this._status = 'loading';
+    try {
+      const category = config?.quizCategory || 'random';
+      let questions;
+      if (category === 'random') {
+        questions = await this.loadAll();
+      } else {
+        questions = await this.loadCategory(category);
+      }
+      if (questions && questions.length > 0) {
+        this._questionCount = questions.length;
+        this._status = 'ready';
+      } else {
+        this._status = 'error';
+      }
+    } catch(e) {
+      this._status = 'error';
+    }
+  },
+
+  // Get a random question according to config.quizCategory
+  async getRandomQuestion() {
+    const category = config?.quizCategory || 'random';
+    let questions;
+    if (category === 'random') {
+      // Ensure all categories are loaded
+      questions = await this.loadAll();
+    } else {
+      questions = await this.loadCategory(category);
+    }
+    if (questions && questions.length > 0) {
+      return Random.choice(questions);
+    }
+    // Fallback to embedded questions
+    return Random.choice(FALLBACK_QUESTIONS);
+  },
+};
 
 function showBossWheel(callback) {
   game._bossState = { callback, phase: 'quiz', spun: false, result: null };
   renderBossQuiz();
 }
 
-function renderBossQuiz() {
-  // Pick a random question
-  const question = Random.choice(BOSS_QUESTIONS);
+async function renderBossQuiz() {
+  // Show loading state
+  showModal('👑 Boss挑战 · 英语问答', `
+    <div class="boss-quiz-container" style="text-align:center;padding:20px 0">
+      <p style="color:var(--muted);font-size:0.82rem;margin-bottom:8px">正在抽取题目...</p>
+      <div style="font-size:1.5rem;animation:spin 1s linear infinite;display:inline-block">📚</div>
+    </div>
+  `, '');
+
+  const question = await QuizLoader.getRandomQuestion();
   game._bossState.question = question;
+
+  const sourceLabel = QuizLoader.status === 'ready'
+    ? `<span style="color:var(--accent);font-size:0.7rem">题库 ${QuizLoader.questionCount}题</span>`
+    : `<span style="color:var(--muted);font-size:0.7rem">离线模式</span>`;
+
+  // Build question display, with passage if present (cloze)
+  const passageHtml = question.passage
+    ? `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;padding:10px;background:var(--bg4);border-radius:var(--radius-sm);line-height:1.8">${question.passage}</div>`
+    : '';
 
   const optionsHtml = question.options.map((opt, i) =>
     `<button class="btn btn-secondary boss-quiz-option" data-idx="${i}" onclick="answerBossQuiz(${i})" style="width:100%;text-align:left;margin-bottom:6px;padding:10px 14px">
@@ -1355,13 +1510,20 @@ function renderBossQuiz() {
     </button>`
   ).join('');
 
+  const categoryLabel = { grammar: '语法', vocabulary: '词汇', cloze: '完形填空' }[question.category] || '综合';
+
   showModal('👑 Boss挑战 · 英语问答', `
     <div class="boss-quiz-container">
-      <p style="color:var(--muted);font-size:0.82rem;margin-bottom:8px">答对：获得赎罪值奖励 · 答错：转盘惩罚 + 增加清算之日概率</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <p style="color:var(--muted);font-size:0.82rem">答对：获得赎罪值奖励 · 答错：惩罚 + 增加清算概率</p>
+        ${sourceLabel}
+      </div>
+      ${passageHtml}
       <div class="boss-quiz-question" style="font-size:1.05rem;font-weight:600;margin-bottom:12px;padding:12px;background:var(--bg3);border-radius:var(--radius-sm);border-left:3px solid var(--accent)">
-        ${question.q}
+        ${question.question}
       </div>
       <div class="boss-quiz-options">${optionsHtml}</div>
+      <div style="text-align:right;margin-top:4px"><span style="color:var(--muted);font-size:0.7rem">[${categoryLabel}]</span></div>
     </div>
   `, '');
 }
@@ -1403,11 +1565,21 @@ function answerBossQuiz(idx) {
     game._bossFailCount = (game._bossFailCount || 0) + 1;
     const failPct = Math.round((game._bossFailCount * (config?.bossFailPenalty || 0.05)) * 100);
 
+    // Build explanation block (quiz-bank questions have explanation + translation)
+    const explainHtml = q.explanation
+      ? `<div style="background:var(--bg3);border-radius:var(--radius-sm);padding:10px 12px;margin-top:8px;text-align:left">
+           <p style="color:var(--accent3);font-size:0.8rem;font-weight:600;margin-bottom:4px">📖 解析</p>
+           <p style="color:var(--ink);font-size:0.8rem;line-height:1.6">${q.explanation}</p>
+           ${q.translation ? `<p style="color:var(--muted);font-size:0.78rem;margin-top:6px">📝 ${q.translation}</p>` : ''}
+         </div>`
+      : '';
+
     document.getElementById('modalContent').querySelector('.modal-actions').innerHTML =
       `<div style="text-align:center;padding:8px 0">
         <p style="color:var(--danger);font-size:1.1rem;font-weight:700">✗ 答错了！</p>
         <p style="color:var(--muted);font-size:0.82rem">正确答案: ${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}</p>
-        <p style="color:var(--accent2);font-size:0.82rem;margin-top:4px">清算之日概率当前${failPct}%</p>
+        ${explainHtml}
+        <p style="color:var(--accent2);font-size:0.82rem;margin-top:8px">清算之日概率当前${failPct}%</p>
       </div>
       <button class="btn btn-primary" onclick="acceptBossPunishment()" style="width:100%;margin-top:8px">接受惩罚</button>`;
 
@@ -2139,6 +2311,18 @@ function renderGameSettingsConfig() {
       ${row('失败清算加成', numInput(Math.round((cfg.bossFailPenalty || 0.05)*100), 1, 30, 1, `updateGameSettingPercent('bossFailPenalty',parseInt(this.value),1,30)`), '每次Boss失败增加的清算之日概率(%)')}
       ${row('清算概率封顶', numInput(Math.round((cfg.bossFailCap || 0.90)*100), 10, 100, 1, `updateGameSettingPercent('bossFailCap',parseInt(this.value),10,100)`), '清算之日概率最高值(%)')}
 
+      <div style="font-size:0.8rem;color:var(--accent);margin:12px 0 6px;font-weight:600">题库设置</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+        <span style="min-width:130px;font-size:0.85rem">Boss题目分类</span>
+        <select onchange="updateQuizCategory(this.value)" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--rule);border-radius:var(--radius-sm);color:var(--ink);font-size:0.85rem">
+          <option value="random" ${cfg.quizCategory==='random'?'selected':''}>全部随机</option>
+          <option value="grammar" ${cfg.quizCategory==='grammar'?'selected':''}>语法 (300题)</option>
+          <option value="vocabulary" ${cfg.quizCategory==='vocabulary'?'selected':''}>词汇 (100题)</option>
+          <option value="cloze" ${cfg.quizCategory==='cloze'?'selected':''}>完形填空 (120题)</option>
+        </select>
+        <span style="color:var(--muted);font-size:0.75rem;flex:1;min-width:100px">题目来自 quiz-bank GitHub仓库</span>
+      </div>
+
       <div style="font-size:0.8rem;color:var(--accent);margin:12px 0 6px;font-weight:600">命运概率曲线</div>
       ${row('饱和速度K', numInput(cfg.fateK || 80, 10, 500, 5, `updateGameSetting('fateK',parseInt(this.value),10,500)`), '越大赎罪值影响越慢')}
       ${row('原罪初始概率', numInput(Math.round((cfg.fateInitialSin || 0.98)*100), 50, 100, 1, `updateGameSettingPercent('fateInitialSin',parseInt(this.value),50,100)`), '赎罪值=0时的原罪概率(%)')}
@@ -2163,6 +2347,18 @@ function updateGameSetting(key, val, min, max) {
   config[key] = Math.max(min, Math.min(max, val));
   saveConfig();
   showToast(`${key} 已更新为 ${config[key]}`);
+}
+
+function updateQuizCategory(val) {
+  config.quizCategory = val;
+  saveConfig();
+  // Reset quiz loader cache so new category takes effect
+  QuizLoader._cache = {};
+  QuizLoader._status = 'idle';
+  QuizLoader._questionCount = 0;
+  QuizLoader.preload();
+  const labels = { random: '全部随机', grammar: '语法', vocabulary: '词汇', cloze: '完形填空' };
+  showToast(`题库分类已设为：${labels[val] || val}`);
 }
 
 function updateGameSettingPercent(key, val, min, max) {
@@ -2391,6 +2587,22 @@ function showToast(msg) {
  * ============================================================ */
 loadConfig();
 updateConfigStats();
+QuizLoader.preload().then(() => { updateQuizStatus(); });
+
+// Update quiz bank status indicator on home page
+function updateQuizStatus() {
+  const el = document.getElementById('quizStatus');
+  if (!el) return;
+  if (QuizLoader.status === 'ready') {
+    el.innerHTML = `<span style="color:var(--accent)">● 题库已加载 (${QuizLoader.questionCount}题)</span>`;
+  } else if (QuizLoader.status === 'loading') {
+    el.innerHTML = `<span style="color:var(--muted)">● 题库加载中...</span>`;
+  } else if (QuizLoader.status === 'error') {
+    el.innerHTML = `<span style="color:var(--muted)">● 离线模式 (内置10题)</span>`;
+  } else {
+    el.innerHTML = `<span style="color:var(--muted)">● 题库未加载</span>`;
+  }
+}
 
 // Close modal on overlay click
 document.getElementById('modalOverlay').addEventListener('click', (e) => {
